@@ -99,9 +99,8 @@ Everything is vanilla HTML, CSS and JS: no frameworks, no build step, no backend
 
 ## Publishing (GitHub Pages)
 
-The repo has GitHub Pages turned on for branch `main`, folder `/`.
-
-- **Link:** https://orman945.github.io/Hertzliya/ (it can take a minute after a push).
+- **One-time setup:** repo → Settings → Pages → Source "Deploy from a branch" → Branch `main`, folder `/ (root)` → Save.
+- **Link:** https://orman945.github.io/Hertzliya/ (live about a minute after setup or after each push).
 - **New playtest version:** bump `CONFIG.version`, commit, push, and log the version on Trello.
 - Check the link in an incognito window to make sure it is public.
 
