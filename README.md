@@ -138,6 +138,7 @@ Everything is vanilla HTML, CSS and JS: no frameworks, no build step, no backend
 
 ## Changelog
 
+- **v0.3.1:** the finale banner sits on a solid card under a slightly smaller map, so it is readable and never covers Eilat.
 - **v0.3.0:** return goals: daily missions, Herzl's Study perks, the "Altneuland is built!" finale screen and Next Generation prestige (Omer's pick). Daily stays unlocked in later generations. Save schema 3.
 - **v0.2.1:** the map is now drawn from real coordinates of Israel, including the Golan Heights (region 1 renamed "Galilee & Golan"). Stars sit in the sea to the west, build badges to the east, and the finale star moved to the Negev.
 - **v0.2.0:** Altneuland build layer (Support coins, 40 builds, idle income, collect), 3 new mini-games (Press Rush, Debate Duel, Station Dash), Journey power-ups and walls, continuous difficulty levels, a daily bonus that grows with the streak, and automatic v1 save migration.

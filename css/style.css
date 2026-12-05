@@ -123,7 +123,8 @@ h1, h2 { margin: 0; }
 .map-finale { opacity: 0; transition: opacity 1.2s; pointer-events: none; }
 .map-finale.show { opacity: 1; }
 .finale-tri { fill: none; stroke: var(--blue); stroke-width: 5; stroke-linejoin: round; opacity: .75; }
-.finale-text { position: absolute; left: 0; width: 512px; bottom: 16px; text-align: center; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+.finale-text { position: absolute; left: 36px; width: 440px; bottom: 14px; text-align: center; opacity: 0; transition: opacity 1.2s; pointer-events: none;
+  background: rgba(255,255,255,.95); border: 3px solid var(--ink); border-radius: 16px; padding: 8px 12px 10px; box-shadow: 0 5px 0 rgba(30,42,58,.18); z-index: 2; }
 .finale-text.show { opacity: 1; }
 .finale-line { font-size: 22px; font-weight: 800; color: var(--blue); }
 .finale-sub { font-size: 15px; }
@@ -320,3 +321,6 @@ h1, h2 { margin: 0; }
 .leg-next h3 { margin: 0 0 6px; font-size: 22px; color: #5a35a3; }
 .leg-next ul { margin: 0; padding-left: 22px; font-size: 18px; line-height: 1.5; }
 .leg-hall { margin-top: 14px; font-size: 15px; color: #4a5566; min-height: 18px; }
+
+#map-area.with-finale { align-items: flex-start; padding-top: 12px; }
+#map-area.with-finale .map-svg { height: 605px; }

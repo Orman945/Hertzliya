@@ -365,6 +365,7 @@
       document.querySelector(".finale-line").textContent = allBuilt ? Game.STRINGS.altFinaleLine : Game.STRINGS.finaleLine;
       document.querySelector(".finale-sub").textContent = allBuilt ? Game.STRINGS.altFinaleSub : Game.STRINGS.finaleSub;
       $("finale-text").classList.toggle("show", allWon);
+      $("map-area").classList.toggle("with-finale", allWon); // shrink the map so the banner never covers Eilat
     },
 
     finale() {
