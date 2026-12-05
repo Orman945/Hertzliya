@@ -3,7 +3,7 @@
 window.Game = window.Game || {};
 
 Game.CONFIG = {
-  version: "0.2.0",            // bump for every playtest build; shown in Settings and logged
+  version: "0.2.1",            // bump for every playtest build; shown in Settings and logged
   quest: { durationSec: 30, starThresholds: [0.4, 0.7, 0.9] }, // share of par score needed for 1/2/3 stars
 
   /* Difficulty is a level number (1, 2, 3 …). Every mechanic multiplies its speeds/spawn rates by these.
@@ -45,7 +45,7 @@ Game.CONFIG = {
 
   // Act I quest list: fixed order, north to south. level = difficulty level.
   quests: [
-    { id: 1, region: "Galilee",        mechanic: "P", level: 1 },
+    { id: 1, region: "Galilee & Golan", mechanic: "P", level: 1 },
     { id: 2, region: "Haifa & Carmel", mechanic: "B", level: 1 },
     { id: 3, region: "Jezreel Valley", mechanic: "D", level: 1 },
     { id: 4, region: "Sharon",         mechanic: "S", level: 2 },
