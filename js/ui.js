@@ -16,12 +16,15 @@
   /* Small original SVG illustration for a postcard, based on the quest's mechanic. */
   function postcardArt(mechanic) {
     let icon = "";
-    if (mechanic === "A") {
+    if (mechanic === "P") {
       icon = '<rect x="30" y="40" width="40" height="34" fill="#1E2A3A"/><rect x="26" y="30" width="48" height="8" fill="#1E2A3A"/>' +
         '<rect x="36" y="58" width="28" height="4" fill="#fff"/><rect x="40" y="76" width="30" height="3" fill="#fff"/><rect x="42" y="80" width="30" height="3" fill="#fff"/>';
     } else if (mechanic === "B") {
       icon = '<rect x="22" y="44" width="56" height="22" rx="6" fill="#7b3f1d"/><circle cx="34" cy="70" r="9" fill="#1E2A3A"/><circle cx="66" cy="70" r="9" fill="#1E2A3A"/>' +
         '<circle cx="50" cy="32" r="8" fill="#F1C9A5"/><rect x="40" y="20" width="20" height="6" fill="#111"/>';
+    } else if (mechanic === "S") {
+      icon = '<rect x="14" y="30" width="72" height="40" rx="8" fill="#0038B8"/><rect x="22" y="38" width="14" height="14" fill="#cfe3f5"/><rect x="43" y="38" width="14" height="14" fill="#cfe3f5"/><rect x="64" y="38" width="14" height="14" fill="#cfe3f5"/>' +
+        '<circle cx="30" cy="74" r="7" fill="#1E2A3A"/><circle cx="70" cy="74" r="7" fill="#1E2A3A"/><rect x="40" y="18" width="20" height="10" rx="3" fill="#E8B829"/>';
     } else {
       icon = '<rect x="20" y="22" width="60" height="38" rx="10" fill="#fff" stroke="#1E2A3A" stroke-width="3"/><path d="M40 60 L36 72 L52 60 Z" fill="#fff" stroke="#1E2A3A" stroke-width="3"/>' +
         '<circle cx="36" cy="41" r="5" fill="#0038B8"/><circle cx="50" cy="41" r="5" fill="#0038B8"/><circle cx="64" cy="41" r="5" fill="#0038B8"/>';
@@ -29,6 +32,39 @@
     return '<svg class="pc-art" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
       '<rect width="100" height="100" fill="#F2E3C6"/><rect y="6" width="100" height="7" fill="#0038B8"/><rect y="87" width="100" height="7" fill="#0038B8"/>' +
       icon + "</svg>";
+  }
+
+  /* Original SVG skyline for each Altneuland build level (0 = empty land … 5 = landmark) */
+  function buildingArt(lv) {
+    const house = (x, w, h, col, roof) => '<rect x="' + x + '" y="' + (130 - h) + '" width="' + w + '" height="' + h + '" fill="' + col + '" stroke="#1E2A3A" stroke-width="2"/>' +
+      (roof ? '<path d="M' + (x - 4) + ' ' + (130 - h) + ' L' + (x + w / 2) + ' ' + (130 - h - 16) + ' L' + (x + w + 4) + ' ' + (130 - h) + ' Z" fill="#b5523b" stroke="#1E2A3A" stroke-width="2"/>' : "") +
+      '<rect x="' + (x + w / 2 - 5) + '" y="' + (118) + '" width="10" height="12" fill="#1E2A3A"/>';
+    const tower = (x, w, h, col) => {
+      let t = '<rect x="' + x + '" y="' + (130 - h) + '" width="' + w + '" height="' + h + '" fill="' + col + '" stroke="#1E2A3A" stroke-width="2"/>';
+      for (let yy = 130 - h + 8; yy < 120; yy += 14) for (let xx = x + 5; xx < x + w - 6; xx += 11) t += '<rect x="' + xx + '" y="' + yy + '" width="6" height="7" fill="#cfe3f5"/>';
+      return t;
+    };
+    let g = '<rect width="300" height="160" fill="#cfe6f3"/><circle cx="262" cy="30" r="16" fill="#ffe08a"/>' +
+      '<rect y="128" width="300" height="32" fill="' + (lv >= 1 ? "#8fbf7c" : "#e4cfa6") + '"/>';
+    if (lv === 0) {
+      g += '<line x1="150" y1="128" x2="150" y2="70" stroke="#1E2A3A" stroke-width="3"/><rect x="150" y="70" width="44" height="30" fill="#fff" stroke="#1E2A3A" stroke-width="2"/>' +
+        '<rect x="150" y="75" width="44" height="4" fill="#0038B8"/><rect x="150" y="91" width="44" height="4" fill="#0038B8"/>';
+    }
+    if (lv >= 1) {
+      for (let i = 0; i < 6; i++) g += '<rect x="' + (10 + i * 14) + '" y="132" width="9" height="24" fill="#5f9a4c"/>';
+      g += house(110, 46, 34, "#c9814b", true);
+      g += '<circle cx="190" cy="112" r="14" fill="#5f9a4c"/><rect x="187" y="118" width="6" height="12" fill="#6b4a2f"/>';
+    }
+    if (lv >= 2) { g += house(200, 36, 30, "#f2e3c6", true) + house(244, 34, 26, "#e9d3a8", true); }
+    if (lv >= 3) { g += tower(60, 34, 62, "#f2e3c6") + '<circle cx="77" cy="80" r="8" fill="#fff" stroke="#1E2A3A" stroke-width="2"/>'; }
+    if (lv >= 4) { g += tower(16, 36, 92, "#d9dee6") + tower(160, 30, 80, "#e6dccb") + tower(270, 26, 70, "#d9dee6"); }
+    if (lv >= 5) {
+      g += '<rect x="120" y="58" width="40" height="72" fill="#f2e3c6" stroke="#1E2A3A" stroke-width="2"/>' +
+        '<path d="M116 58 A24 24 0 0 1 164 58 Z" fill="#E8B829" stroke="#1E2A3A" stroke-width="2"/>' +
+        '<line x1="140" y1="34" x2="140" y2="14" stroke="#1E2A3A" stroke-width="2"/><rect x="140" y="14" width="22" height="14" fill="#fff" stroke="#1E2A3A" stroke-width="1.5"/>' +
+        '<rect x="140" y="16" width="22" height="2.5" fill="#0038B8"/><rect x="140" y="23" width="22" height="2.5" fill="#0038B8"/>';
+    }
+    return '<svg viewBox="0 0 300 160" aria-hidden="true">' + g + "</svg>";
   }
 
   function postcardHTML(id, unlocked) {
@@ -70,6 +106,8 @@
       $("map-hint").textContent = s.mapHint;
       $("btn-card-back").textContent = s.back;
       $("btn-card-start").textContent = s.start;
+      $("btn-reg-back").textContent = s.back;
+      $("btn-reg-replay").textContent = s.replayFlag;
       $("btn-album").textContent = s.album;
       $("btn-settings").textContent = s.settings;
       $("hud-time-label").textContent = s.hud.time;
@@ -104,12 +142,15 @@
     renderPanel(handlers) {
       const d = Game.Storage.data;
       const s = S();
-      $("hud-stars").textContent = "★ " + d.totalStars + " / " + Game.CONFIG.quests.length * 3;
-      $("hud-streak").textContent = "🔥 " + Game.Quests.currentStreak() + " " + s.streak.toLowerCase();
+      $("hud-stars").textContent = "★ " + d.totalStars + "/" + Game.CONFIG.quests.length * 3;
+      $("hud-coins").textContent = s.coin + " " + Math.floor(d.coins).toLocaleString();
+      $("hud-streak").textContent = "🔥 " + Game.Quests.currentStreak();
+      this.updateCollect();
       const daily = $("btn-daily");
       if (!Game.Quests.dailyUnlocked()) { daily.textContent = s.dailyLocked; daily.disabled = true; daily.classList.remove("glow"); }
       else if (Game.Quests.dailyDoneToday()) { daily.textContent = s.dailyDone; daily.disabled = true; daily.classList.remove("glow"); }
       else { daily.textContent = s.daily; daily.disabled = false; daily.classList.add("glow"); }
+      $("alt-progress").textContent = Game.Util.fmt(s.altProgress, { n: Game.Storage.buildTotal(), max: Game.CONFIG.quests.length * Game.CONFIG.economy.maxBuild });
 
       const list = $("quest-list");
       list.innerHTML = "";
@@ -124,10 +165,11 @@
         if (!unlocked) b.setAttribute("aria-disabled", "true");
         const stars = r.won ? "★".repeat(r.stars) + "☆".repeat(3 - r.stars) : (unlocked ? "" : "🔒");
         const hint = r.won && r.stars < 3 ? '<span class="qhint" title="' + s.replayHint + '">↻</span>' : "";
+        const mid = r.won ? "⌂ " + (r.build || 0) + " · " + s.buildTiers[r.build || 0] : s.mechanicNames[q.mechanic] + " · " + s.level + " " + q.level;
         b.innerHTML = '<span class="qnum">' + q.id + "</span>" +
           '<span class="qtitle">' + q.title + "</span>" +
           '<span class="qregion">' + q.region + "</span>" +
-          '<span class="qregion">' + s.mechanicNames[q.mechanic] + " · " + "●".repeat(q.difficulty) + "○".repeat(3 - q.difficulty) + "</span>" +
+          '<span class="qmid">' + mid + "</span>" +
           '<span class="qstars">' + stars + hint + "</span>";
         b.addEventListener("click", () => handlers.onSelect(q.id));
         b.addEventListener("mouseenter", () => handlers.onHover(q.id));
@@ -139,36 +181,81 @@
       });
     },
 
+    updateCollect() {
+      const idle = Game.Quests.idlePending();
+      const col = $("btn-collect");
+      col.hidden = idle.amount < 1;
+      col.textContent = S().collect + " " + S().coin + " " + idle.amount;
+    },
+
     highlightRow(id) {
       document.querySelectorAll(".quest-row").forEach(r => r.classList.toggle("hover", Number(r.dataset.id) === id));
     },
 
     openCard(q) {
       const s = S();
-      const help = q.mechanic === "A" && q.difficulty >= Game.CONFIG.timingDual.fromDifficulty ? "A2" : q.mechanic;
+      const help = q.mechanic;
       $("card-banner").textContent = q.isDaily ? s.dailyBanner : "";
       $("card-region").textContent = q.isDaily ? q.date : q.region;
       $("card-title").textContent = q.title;
       $("card-story").textContent = q.story;
-      $("card-mech").textContent = s.controls + ": " + s.mechanicNames[q.mechanic] + "  ·  " + "●".repeat(q.difficulty) + "○".repeat(3 - q.difficulty);
+      $("card-mech").textContent = s.controls + ": " + s.mechanicNames[q.mechanic] + "  ·  " + s.level + " " + q.level;
       keycaps($("card-keys"), s.keycaps[help]);
       $("card-help").textContent = s.mechanicHelp[help];
       const r = q.isDaily ? null : Game.Storage.data.regions[q.id];
       $("card-best").textContent = r && r.won ? s.bestStars + ": " + "★".repeat(r.stars) + "☆".repeat(3 - r.stars) : "";
       $("panel-list").hidden = true;
+      $("panel-region").hidden = true;
       $("panel-card").hidden = false;
+      this.regionId = null;
       setTimeout(() => $("btn-card-start").focus({ preventScroll: true }), 30);
+    },
+
+    /* Altneuland region card: build level, income, work + build buttons */
+    openRegion(id) {
+      const s = S();
+      const d = Game.Storage.data;
+      const q = Game.Quests.get(id);
+      const r = d.regions[id];
+      const lv = r.build || 0;
+      this.regionId = id;
+      $("reg-region").textContent = q.region;
+      $("reg-title").textContent = s.buildTiers[lv];
+      $("reg-art").innerHTML = buildingArt(lv);
+      $("reg-pips").innerHTML = [1, 2, 3, 4, 5].map(i => '<span class="' + (i <= lv ? "on" + (lv >= 5 ? " max" : "") : "") + '"></span>').join("");
+      $("reg-level").textContent = Game.Util.fmt(s.regionLevel, { lv });
+      const inc = Game.Quests.incomePerHour(id);
+      $("reg-income").textContent = inc > 0 ? Game.Util.fmt(s.income, { n: inc, c: s.coin }) : s.noIncome;
+      $("reg-stars").textContent = s.bestStars + ": " + "★".repeat(r.stars) + "☆".repeat(3 - r.stars);
+      $("reg-work-label").textContent = s.work;
+      $("reg-work-sub").textContent = Game.Util.fmt(s.workSub, { lv: Game.Quests.workLevel(id) });
+      const cost = Game.Quests.buildCost(id);
+      const b = $("btn-reg-build");
+      if (cost === null) {
+        $("reg-build-label").textContent = s.maxed; $("reg-build-sub").textContent = ""; b.disabled = true;
+      } else {
+        $("reg-build-label").textContent = Game.Util.fmt(s.build, { name: s.buildTiers[lv + 1] });
+        $("reg-build-sub").textContent = s.coin + " " + cost.toLocaleString() + (d.coins < cost ? "  ·  " + Game.Util.fmt(s.cantAfford, { n: (cost - d.coins).toLocaleString() }) : "");
+        b.disabled = d.coins < cost;
+      }
+      $("panel-list").hidden = true;
+      $("panel-card").hidden = true;
+      $("panel-region").hidden = false;
+      setTimeout(() => (b.disabled ? $("btn-reg-work") : b).focus({ preventScroll: true }), 30);
     },
 
     closeCard() {
       $("panel-card").hidden = true;
+      $("panel-region").hidden = true;
       $("panel-list").hidden = false;
+      this.regionId = null;
     },
     cardOpen() { return !$("panel-card").hidden; },
+    regionOpen() { return !$("panel-region").hidden; },
 
     /* ---------- game screen ---------- */
     setHud(q, time, score, extra) {
-      $("hud-title").textContent = (q.isDaily ? "★ " : q.id + ". ") + q.title;
+      $("hud-title").textContent = (q.isDaily ? "★ " : q.kind === "work" ? "⌂ " : q.id + ". ") + q.title + "  ·  " + S().level + " " + q.level;
       $("hud-time").textContent = Math.max(0, Math.ceil(time));
       $("hud-score").textContent = score;
       const ex = $("hud-extra");
@@ -204,6 +291,7 @@
         starsEl.appendChild(sp);
       }
       $("res-score").textContent = s.score + ": " + res.score + "  ·  " + Math.round(res.ratio * 100) + "%";
+      $("res-coins").textContent = res.coins ? "+" + s.coin + " " + res.coins + " " + s.coinName + (res.dailyBonus ? "  (+" + res.dailyBonus + " daily bonus)" : "") : "";
       const pc = $("res-postcard");
       if (res.newPostcard) {
         pc.innerHTML = postcardHTML(res.questId, true);

@@ -3,16 +3,20 @@
 (function () {
   const SLIDERS = [
     ["quest.durationSec", 5, 60, 1],
-    ["timing.needleBaseSpeed", 0.3, 2.5, 0.05],
-    ["timing.goldZoneWidth", 0.05, 0.5, 0.01],
-    ["timing.speedUpPerHit", 0, 0.2, 0.01],
     ["dodge.baseScrollSpeed", 100, 700, 10],
     ["dodge.obstacleEveryMs", 300, 2000, 50],
     ["dodge.scrollEveryMs", 400, 2500, 50],
-    ["persuade.spawnEveryMs", 400, 3000, 50],
-    ["persuade.patienceMs", 800, 5000, 100]
+    ["pressRush.fallSpeed", 80, 500, 10],
+    ["pressRush.spawnEveryMs", 250, 1500, 25],
+    ["pressRush.trayWidth", 60, 300, 5],
+    ["debate.baseSpeed", 20, 200, 2],
+    ["debate.spawnEveryMs", 600, 4000, 50],
+    ["station.porterSpeed", 40, 300, 5],
+    ["station.playerSpeed", 120, 450, 10],
+    ["economy.costBase", 20, 400, 10],
+    ["economy.coinBase", 5, 80, 1]
   ];
-  const MECH_KEY = { A: "timing", B: "dodge", C: "persuade" };
+  const MECH_KEY = { B: "dodge", P: "pressRush", D: "debate", S: "station" };
 
   function getPath(path) { return path.split(".").reduce((o, k) => o[k], Game.CONFIG); }
   function setPath(path, v) {
@@ -32,7 +36,7 @@
       let html = '<button id="dbg-toggle">DEBUG ▸</button> FPS: <b id="dbg-fps">-</b><div id="dbg-body" hidden>' +
         "<h3>v" + Game.CONFIG.version + " · date: " + Game.Util.today() + "</h3>" +
         '<div class="small">Override date: add &amp;date=YYYY-MM-DD to the URL</div>' +
-        '<div><button id="dbg-win">Win quest</button><button id="dbg-unlock">Unlock all</button><button id="dbg-daily">Clear daily today</button></div>' +
+        '<div><button id="dbg-win">Win quest</button><button id="dbg-unlock">Unlock all</button><button id="dbg-daily">Clear daily today</button><button id="dbg-coins">+1000 coins</button><button id="dbg-idle">+8 h idle</button></div>' +
         "<h3>Sliders (live)</h3>";
       SLIDERS.forEach(([path, min, max, step]) => {
         const id = "dbg-" + path.replace(/\./g, "-");
@@ -72,6 +76,15 @@
         Game.Storage.save();
         if (Game.UI.current === "map") app.toMap();
       });
+      document.getElementById("dbg-coins").addEventListener("click", () => {
+        Game.Quests.addCoins(1000);
+        if (Game.UI.current === "map") { app.refreshMap(); if (Game.UI.regionId) Game.UI.openRegion(Game.UI.regionId); }
+      });
+      document.getElementById("dbg-idle").addEventListener("click", () => {
+        Game.Storage.data.lastCollect -= 8 * 3600000;
+        Game.Storage.save();
+        if (Game.UI.current === "map") Game.UI.updateCollect();
+      });
       document.getElementById("dbg-daily").addEventListener("click", () => {
         const dl = Game.Storage.data.daily;
         if (dl.lastWinDate === Game.Util.today()) {
@@ -89,7 +102,6 @@
       if (!this.active || !this.mech) return;
       const k = MECH_KEY[this.mech];
       const cfg = Object.assign({}, Game.CONFIG[k]);
-      if (this.mech === "A") cfg.dual = Game.CONFIG.timingDual;
       document.getElementById("dbg-cfg").textContent = k + " " + JSON.stringify(cfg, null, 1) +
         "\npar score: " + Math.round(this.runner.par || 0);
     },

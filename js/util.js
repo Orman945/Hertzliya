@@ -42,6 +42,16 @@
       };
     },
 
+    /* difficulty multipliers for a level number (see CONFIG.levels) */
+    diff(level) {
+      const L = Game.CONFIG.levels, n = Math.max(1, level) - 1;
+      return {
+        speed: 1 + L.speedPerLevel * n,
+        density: 1 + L.densityPerLevel * n,
+        window: Math.max(L.minWindow, 1 - L.windowPerLevel * n)
+      };
+    },
+
     clamp(v, a, b) { return Math.max(a, Math.min(b, v)); },
     rand(a, b) { return a + Math.random() * (b - a); },
     randInt(a, b) { return Math.floor(a + Math.random() * (b - a + 1)); },

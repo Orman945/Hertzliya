@@ -50,14 +50,16 @@
           <header class="panel-head">
             <div class="panel-title"></div>
             <div class="hud-row">
-              <div class="hud-chip" id="hud-stars"></div>
-              <div class="hud-chip" id="hud-streak"></div>
+              <div class="hud-chip" id="hud-stars" title="Flag quest stars"></div>
+              <div class="hud-chip hud-coins" id="hud-coins" title="Support"></div>
+              <div class="hud-chip" id="hud-streak" title="Daily streak"></div>
+              <button id="btn-collect" class="btn btn-collect" hidden></button>
               <button id="btn-daily" class="btn btn-daily"></button>
             </div>
           </header>
 
           <div id="panel-list" class="panel-body">
-            <h2 id="quest-list-title"></h2>
+            <div class="list-head"><h2 id="quest-list-title"></h2><div id="alt-progress" class="alt-progress"></div></div>
             <ol id="quest-list"></ol>
             <p id="map-hint" class="small muted"></p>
           </div>
@@ -76,6 +78,28 @@
             <div class="row">
               <button id="btn-card-back" class="btn btn-ghost"></button>
               <button id="btn-card-start" class="btn btn-big"></button>
+            </div>
+          </div>
+
+          <div id="panel-region" class="panel-body card" hidden>
+            <div id="reg-region" class="card-region"></div>
+            <h2 id="reg-title"></h2>
+            <div class="reg-main">
+              <div id="reg-art" class="reg-art"></div>
+              <div class="reg-info">
+                <div id="reg-pips" class="reg-pips"></div>
+                <div id="reg-level" class="reg-level"></div>
+                <p id="reg-income"></p>
+                <p id="reg-stars" class="card-best"></p>
+              </div>
+            </div>
+            <div class="reg-actions">
+              <button id="btn-reg-work" class="btn btn-big"><span id="reg-work-label"></span><small id="reg-work-sub"></small></button>
+              <button id="btn-reg-build" class="btn btn-build"><span id="reg-build-label"></span><small id="reg-build-sub"></small></button>
+            </div>
+            <div class="row">
+              <button id="btn-reg-back" class="btn btn-ghost"></button>
+              <button id="btn-reg-replay" class="btn btn-ghost"></button>
             </div>
           </div>
 
@@ -120,6 +144,7 @@
           <h2 id="res-title"></h2>
           <div id="res-stars" class="res-stars"></div>
           <div id="res-score" class="res-score"></div>
+          <div id="res-coins" class="res-coins"></div>
           <div id="res-postcard" class="postcard flip" hidden></div>
           <div class="row">
             <button id="btn-retry" class="btn btn-ghost"></button>
@@ -176,9 +201,10 @@
   <script src="js/audio.js"></script>
   <script src="js/map.js"></script>
   <script src="js/quests.js"></script>
-  <script src="js/games/timing.js"></script>
   <script src="js/games/dodge.js"></script>
-  <script src="js/games/persuade.js"></script>
+  <script src="js/games/pressrush.js"></script>
+  <script src="js/games/debate.js"></script>
+  <script src="js/games/station.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/debug.js"></script>
   <script src="js/main.js"></script>

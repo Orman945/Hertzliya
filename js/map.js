@@ -87,17 +87,6 @@
       // silhouette outline
       el("path", { d: outlineD, class: "map-outline" }, svg);
 
-      // labels (on top, no pointer events)
-      const labels = el("g", { class: "map-labels" }, svg);
-      Game.CONFIG.quests.forEach(q => {
-        const r = this.regions[q.id];
-        const t = el("text", { x: r.label.x, y: r.label.y + 3, class: "map-label", "text-anchor": "middle" }, labels);
-        t.textContent = q.region;
-        r.text = t;
-        const st = el("text", { x: r.label.x, y: r.label.y + 14, class: "map-stars", "text-anchor": "middle" }, labels);
-        r.starsText = st;
-      });
-
       // finale: Star of David
       const fin = el("g", { class: "map-finale", id: "map-finale" }, svg);
       const cx = 100, cy = 300, R = 38;
@@ -109,10 +98,28 @@
         }
         return pts.join(" ");
       }
-      el("circle", { cx, cy, r: R + 10, fill: "rgba(255,255,255,0.85)" }, fin);
       el("polygon", { points: tri(0), class: "finale-tri" }, fin);
       el("polygon", { points: tri(Math.PI), class: "finale-tri" }, fin);
       this.finale = fin;
+
+      // labels (on top, no pointer events)
+      const labels = el("g", { class: "map-labels" }, svg);
+      Game.CONFIG.quests.forEach(q => {
+        const r = this.regions[q.id];
+        const t = el("text", { x: r.label.x, y: r.label.y + 3, class: "map-label", "text-anchor": "middle" }, labels);
+        t.textContent = q.region;
+        r.text = t;
+        const st = el("text", { x: r.label.x, y: r.label.y + 14, class: "map-stars", "text-anchor": "middle" }, labels);
+        r.starsText = st;
+        // Altneuland build badge, just east of the silhouette
+        const sp = spanAt(r.label.y) || [60, 150];
+        const bx = sp[1] + 6;
+        const badge = el("g", { class: "map-badge", transform: "translate(" + bx.toFixed(1) + "," + (r.label.y - 9) + ")" }, labels);
+        el("rect", { x: 0, y: 0, width: 26, height: 16, rx: 4 }, badge);
+        const bt = el("text", { x: 13, y: 12, "text-anchor": "middle" }, badge);
+        r.badge = badge; r.badgeText = bt;
+      });
+
 
       container.innerHTML = "";
       container.appendChild(svg);
@@ -134,6 +141,10 @@
         r.g.classList.toggle("pickable", this.pickMode && s.won && !s.gold);
         if (q.id !== skipId) r.wipe.setAttribute("width", s.won ? 200 : 0);
         r.starsText.textContent = s.won ? "★".repeat(s.stars) + "☆".repeat(3 - s.stars) : "";
+        const b = s.build || 0;
+        r.badge.style.display = s.won && b > 0 ? "" : "none";
+        r.badge.setAttribute("class", "map-badge tier-" + b);
+        r.badgeText.textContent = b >= 5 ? "★" : "⌂" + b;
       });
       this.svg.classList.toggle("pick-mode", this.pickMode);
     },

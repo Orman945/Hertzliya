@@ -1,4 +1,5 @@
-/* Mechanic B: "Journey". Side-scroller with 4 lanes. Dodge obstacles, collect scrolls (signatures).
+/* Mechanic B: "Journey". Side-scroller with 4 lanes. Dodge obstacles and walls, collect scrolls (signatures),
+   grab power-ups (magnet pulls scrolls in, shield blocks one hit).
    Up/Down or W/S change lane (hold repeats), Shift = dash (short burst + invulnerable). */
 (function () {
   Game.Mechanics = Game.Mechanics || {};
@@ -9,7 +10,7 @@
 
   Game.Mechanics.B = function (quest, api) {
     const C = () => Game.CONFIG.dodge;
-    const D = () => Game.CONFIG.difficulty[quest.difficulty];
+    const D = () => Game.Util.diff(quest.level);
     const laneY = i => ROAD_TOP + LANE_H / 2 + i * LANE_H;
 
     const m = {
@@ -17,12 +18,13 @@
       stats: { dashesUsed: 0 },
       help: "B",
       lane: 1, y: laneY(1), elapsed: 0, scrollX: 0,
-      objects: [], obsTimer: 0, scrTimer: 0.4,
-      dashT: 0, dashCd: 0, invulnT: 0, held: null, holdT: 0,
+      objects: [], obsTimer: 0, scrTimer: 0.4, powTimer: C().powerEveryMs * 0.5, wallTimer: C().wallEveryMs,
+      dashT: 0, dashCd: 0, invulnT: 0, held: null, holdT: 0, magnetT: 0, shield: false,
 
       par() {
         const every = C().scrollEveryMs / D().density;
-        const count = Math.floor((Game.CONFIG.quest.durationSec * 1000 - 400) / every) + 1;
+        const walls = Math.floor(Game.CONFIG.quest.durationSec * 1000 / (C().wallEveryMs / D().density));
+        const count = Math.floor((Game.CONFIG.quest.durationSec * 1000 - 400) / every) + 1 + walls;
         return Math.max(1, count * C().pointsPerScroll);
       },
 
@@ -46,7 +48,28 @@
         if (!lanes.length) return;
         // never block every lane at the same x: obstacles only if at least one other lane stays free
         const lane = lanes[Math.floor(Math.random() * lanes.length)];
-        this.objects.push({ type, lane, x: 1320, kind: KINDS[Math.floor(Math.random() * KINDS.length)], done: false });
+        this.objects.push({ type, lane, x: 1320, y: laneY(lane), kind: KINDS[Math.floor(Math.random() * KINDS.length)], done: false });
+      },
+
+      /* an obstacle wall across every lane but one: forces a quick lane change */
+      spawnWall() {
+        // the gap lane must be clear of recent obstacles, otherwise try again shortly
+        const free = [];
+        for (let i = 0; i < C().lanes; i++) if (!this.objects.some(o => o.lane === i && o.type === "obstacle" && o.x > 1280 - 300)) free.push(i);
+        if (!free.length) return false;
+        const gap = free[Math.floor(Math.random() * free.length)];
+        for (let i = 0; i < C().lanes; i++) {
+          if (i === gap) { this.objects.push({ type: "scroll", lane: i, x: 1320, y: laneY(i), done: false }); continue; }
+          this.objects.push({ type: "obstacle", lane: i, x: 1320, y: laneY(i), kind: KINDS[i % KINDS.length], done: false });
+        }
+        return true;
+      },
+      spawnPower() {
+        const lanes = [];
+        for (let i = 0; i < C().lanes; i++) if (this.laneFree(i, 170)) lanes.push(i);
+        if (!lanes.length) return;
+        const lane = lanes[Math.floor(Math.random() * lanes.length)];
+        this.objects.push({ type: Math.random() < 0.5 ? "magnet" : "shield", lane, x: 1320, y: laneY(lane), done: false });
       },
 
       update(dt) {
@@ -71,20 +94,43 @@
         if (this.obsTimer <= 0) { this.spawn("obstacle"); this.obsTimer = C().obstacleEveryMs / D().density * U().rand(0.8, 1.2); }
         this.scrTimer -= dt * 1000;
         if (this.scrTimer <= 0) { this.spawn("scroll"); this.scrTimer = C().scrollEveryMs / D().density; }
+        this.powTimer -= dt * 1000;
+        if (this.powTimer <= 0) { this.spawnPower(); this.powTimer = C().powerEveryMs * Game.Util.rand(0.8, 1.2); }
+        this.wallTimer -= dt * 1000;
+        if (this.wallTimer <= 0) {
+          if (!this.spawnWall()) { this.wallTimer = 300; } else this.wallTimer = C().wallEveryMs / D().density * Game.Util.rand(0.85, 1.15); this.obsTimer = Math.max(this.obsTimer, 500);
+        }
+        this.magnetT = Math.max(0, this.magnetT - dt * 1000);
 
         const invuln = this.dashT > 0 || this.invulnT > 0;
         this.objects.forEach(o => {
           o.x -= sp * dt;
           if (o.done) return;
-          const sameLane = Math.abs(this.y - laneY(o.lane)) < LANE_H * 0.45;
+          // magnet pulls nearby scrolls into Herzl's lane
+          if (o.type === "scroll" && this.magnetT > 0 && o.x < HERZL_X + C().magnetRange && o.x > HERZL_X - 40) {
+            o.y += (this.y - o.y) * Math.min(1, dt * 10);
+            o.x -= sp * dt * 0.6;
+          }
+          const sameLane = Math.abs(this.y - o.y) < LANE_H * 0.45;
           if (sameLane && Math.abs(o.x - HERZL_X) < 52) {
             if (o.type === "scroll") {
               o.done = true;
               this.score += C().pointsPerScroll;
               api.sfx("hit");
               api.float("+" + C().pointsPerScroll, HERZL_X + 20, this.y - 70, "#0038B8");
+            } else if (o.type === "magnet") {
+              o.done = true; this.magnetT = C().magnetMs;
+              api.sfx("perfect"); api.float("MAGNET!", HERZL_X + 20, this.y - 80, "#7B4FC9");
+            } else if (o.type === "shield") {
+              o.done = true; this.shield = true;
+              api.sfx("perfect"); api.float("SHIELD!", HERZL_X + 20, this.y - 80, "#2E9E5B");
             } else if (!invuln) {
               o.done = true;
+              if (this.shield) {
+                this.shield = false; this.invulnT = C().hitInvulnMs;
+                api.sfx("click"); api.float("Blocked!", HERZL_X, this.y - 80, "#2E9E5B");
+                return;
+              }
               this.hearts--;
               this.misses++;
               this.invulnT = C().hitInvulnMs;
@@ -95,7 +141,7 @@
             }
           }
         });
-        this.objects = this.objects.filter(o => o.x > -120 && !(o.done && o.type === "scroll"));
+        this.objects = this.objects.filter(o => o.x > -120 && !(o.done && o.type !== "obstacle"));
       },
 
       keydown(code, e) {
@@ -128,7 +174,8 @@
         const ready = this.dashCd <= 0;
         return [
           { label: Game.STRINGS.hud.hearts, value: "♥".repeat(Math.max(0, this.hearts)) + "♡".repeat(Math.max(0, C().hearts - this.hearts)) },
-          { label: Game.STRINGS.hud.dash, value: ready ? "READY" : (this.dashCd / 1000).toFixed(1) + "s" }
+          { label: Game.STRINGS.hud.dash, value: ready ? "READY" : (this.dashCd / 1000).toFixed(1) + "s" },
+          { label: "Power", value: (this.shield ? "🛡" : "") + (this.magnetT > 0 ? "🧲" + Math.ceil(this.magnetT / 1000) : "") || "–" }
         ];
       },
 
@@ -162,13 +209,22 @@
         // objects
         this.objects.forEach(o => {
           const y = laneY(o.lane);
-          if (o.type === "scroll") this.drawScroll(ctx, o.x, y, time);
+          if (o.type === "scroll") this.drawScroll(ctx, o.x, o.y, time);
+          else if (o.type === "magnet" || o.type === "shield") this.drawPower(ctx, o, time);
           else if (!o.done) this.drawObstacle(ctx, o, y, time);
         });
 
         // Herzl's carriage
         const blink = this.invulnT > 0 && Math.floor(time * 12) % 2 === 0;
         if (!blink) this.drawCarriage(ctx, HERZL_X, this.y, time);
+        if (this.shield) {
+          ctx.strokeStyle = "rgba(46,158,91,0.85)"; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(HERZL_X, this.y - 20, 70 + Math.sin(time * 6) * 3, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (this.magnetT > 0) {
+          ctx.strokeStyle = "rgba(123,79,201,0.5)"; ctx.lineWidth = 3; ctx.setLineDash([8, 8]);
+          ctx.beginPath(); ctx.arc(HERZL_X, this.y - 10, 90 + (time * 60) % 40, -0.8, 0.8); ctx.stroke(); ctx.setLineDash([]);
+        }
         if (this.dashT > 0) {
           ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 4;
           for (let i = 0; i < 4; i++) {
@@ -199,6 +255,22 @@
             ctx.beginPath(); ctx.moveTo(x + dx - Math.cos(a) * 12, y + 16 - Math.sin(a) * 12); ctx.lineTo(x + dx + Math.cos(a) * 12, y + 16 + Math.sin(a) * 12); ctx.stroke();
           }
         });
+      },
+
+      drawPower(ctx, o, time) {
+        const bob = Math.sin(time * 6 + o.x * 0.02) * 5;
+        ctx.save(); ctx.translate(o.x, o.y - 14 + bob);
+        ctx.fillStyle = o.type === "magnet" ? "#7B4FC9" : "#2E9E5B";
+        ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = "#fff";
+        if (o.type === "magnet") {
+          ctx.lineWidth = 7; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(0, -2, 10, Math.PI, 0, true); ctx.stroke();
+          ctx.fillStyle = "#D64545"; ctx.fillRect(-13, -4, 7, 8); ctx.fillRect(6, -4, 7, 8);
+        } else {
+          ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(11, -7); ctx.lineTo(9, 6); ctx.lineTo(0, 13); ctx.lineTo(-9, 6); ctx.lineTo(-11, -7); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
       },
 
       drawScroll(ctx, x, y, time) {

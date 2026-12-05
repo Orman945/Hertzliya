@@ -3,39 +3,62 @@
 window.Game = window.Game || {};
 
 Game.CONFIG = {
-  version: "0.1.0",            // bump for every playtest build; shown in Settings and logged
-  quest: { durationSec: 25, starThresholds: [0.4, 0.7, 0.9] }, // share of par score needed for 1/2/3 stars
-  difficulty: {               // multipliers applied per difficulty level 1/2/3
-    1: { speed: 1.0, density: 1.0, window: 1.0 },
-    2: { speed: 1.3, density: 1.3, window: 0.8 },
-    3: { speed: 1.6, density: 1.6, window: 0.65 }
-  },
-  timing:   { needleBaseSpeed: 0.9, speedUpPerHit: 0.06, goldZoneWidth: 0.22, zoneShrinkPerHit: 0.01, minZoneWidth: 0.06, perfectShare: 0.3, maxMisses: 3, pointsPerHit: 10, perfectBonus: 5 },
-  timingDual: { fromDifficulty: 3, keysTop: ["Space", "KeyF"], keysBottom: ["KeyJ"], bottomSpeedFactor: 0.85 },
-  dodge:    { lanes: 4, baseScrollSpeed: 320, obstacleEveryMs: 800, scrollEveryMs: 1100, hearts: 3, pointsPerScroll: 10, speedRampPerSec: 6, laneRepeatMs: 140, dashMs: 300, dashCooldownMs: 2500, dashSpeedFactor: 1.6, hitInvulnMs: 700 },
-  persuade: { symbols: 4, keys: ["Digit1", "Digit2", "Digit3", "Digit4"], altKeys: ["KeyQ", "KeyW", "KeyE", "KeyR"], spawnEveryMs: 1200, patienceMs: 2800, maxOnScreen: 5, pointsPerConvert: 10, maxMisses: 4 },
+  version: "0.2.0",            // bump for every playtest build; shown in Settings and logged
+  quest: { durationSec: 30, starThresholds: [0.4, 0.7, 0.9] }, // share of par score needed for 1/2/3 stars
+
+  /* Difficulty is a level number (1, 2, 3 …). Every mechanic multiplies its speeds/spawn rates by these.
+     speed = 1 + speedPerLevel*(L-1), density = 1 + densityPerLevel*(L-1), window = max(minWindow, 1 - windowPerLevel*(L-1)) */
+  levels: { speedPerLevel: 0.09, densityPerLevel: 0.08, windowPerLevel: 0.06, minWindow: 0.5 },
+
+  /* Mechanics: B = Journey, P = Press Rush, D = Debate Duel, S = Station Dash */
+  dodge:    { lanes: 4, baseScrollSpeed: 320, obstacleEveryMs: 850, scrollEveryMs: 1000, hearts: 3, pointsPerScroll: 10, speedRampPerSec: 6,
+              laneRepeatMs: 140, dashMs: 300, dashCooldownMs: 2500, dashSpeedFactor: 1.6, hitInvulnMs: 700,
+              powerEveryMs: 6500, magnetMs: 5000, magnetRange: 330, wallEveryMs: 5200 },
+  pressRush:{ trayWidth: 170, trayKeySpeed: 950, fallSpeed: 210, spawnEveryMs: 620, correctChance: 0.42, inkChance: 0.16, quillChance: 0.05,
+              forceCorrectAfter: 3, hearts: 3, pointsPerLetter: 10, wordBonus: 30, quillPoints: 25,
+              words: ["HERZL", "BASEL", "ZION", "DREAM", "VIENNA", "CONGRESS", "JUDENSTAAT", "ALTNEULAND", "NEWSPAPER", "FUTURE", "PIONEER", "HOPE"] },
+  debate:   { baseSpeed: 62, spawnEveryMs: 2300, hearts: 3, pointsPerWord: 10, pointsPerLetter: 2, maxOnScreen: 6, podiumX: 270,
+              words: {
+                short: ["WHY", "HOW", "WAIT", "MONEY", "LAND", "RISKY", "NAIVE", "LATER", "NEVER", "DOUBT", "FEAR", "SILLY", "NO", "TOO", "COST"],
+                medium: ["DREAMER", "FOOLISH", "UTOPIA", "SOMEDAY", "UNLIKELY", "NONSENSE", "DANGEROUS", "POINTLESS", "STRANGE", "COSTLY", "UNSAFE", "MADNESS"],
+                long: ["IMPOSSIBLE", "UNREALISTIC", "RIDICULOUS", "UNTHINKABLE", "IMPRACTICAL", "OUTRAGEOUS", "HOPELESSLY", "FANTASTICAL"]
+              },
+              mixByLevel: [[1, 0.8, 0.2, 0], [3, 0.5, 0.45, 0.05], [5, 0.3, 0.5, 0.2], [7, 0.2, 0.45, 0.35]] }, // [fromLevel, short, medium, long]
+  station:  { tile: 60, cols: 21, rows: 11, playerSpeed: 270, porterSpeed: 115, portersBase: 2, portersPerLevel: 0.6, extraPorterPerStation: 1,
+              obstacleDensity: 0.2, tickets: 6, ticketPoints: 10, exitBonus: 60, hearts: 3, hitInvulnMs: 1000, parSecPerStation: 12 },
+
   map:      { fillAnimMs: 1500, pulseMs: 1200 },
-  daily:    { unlockAfterQuest: 3, difficultyPool: [2, 3] },
+  daily:    { unlockAfterQuest: 3, levelPool: [3, 4, 5] },
+
+  /* Altneuland: build up every region with Support coins. Tuned with a simulation (see README):
+     about 9-10 hours of active play to finish all 40 builds, ~19 days at 30 min/day. */
+  economy:  { coinBase: 20, coinPerLevel: 0.15, maxRatio: 1.2, loseShare: 0.3,
+              costBase: 100, costGrowth: 2.0, regionCostStep: 0.12, maxBuild: 5,
+              idlePerLevelPerHour: 3, idleCapHours: 8,
+              dailyCoins: 150, dailyStreakBonus: 0.1, dailyStreakCap: 10,
+              firstFlagBonus: 40 },   // extra Support the first time a region's flag is raised (teaches building early)
+  workPool: ["B", "P", "D", "S"],
+
   ui:       { stageWidth: 1280, stageHeight: 720, minWindowWidth: 1024, mobileWarnBelowPx: 900, minButtonPx: 40, countdownSec: 3, shakeMs: 220 },
   analytics:{ maxEvents: 2000 },
   debug:    { enabledByQuery: "debug" }, // ?debug=1 shows the debug panel
 
-  // Quest list: fixed order, north to south. mechanic: A = Press, B = Journey, C = Speech
+  // Act I quest list: fixed order, north to south. level = difficulty level.
   quests: [
-    { id: 1, region: "Galilee",        mechanic: "A", difficulty: 1 },
-    { id: 2, region: "Haifa & Carmel", mechanic: "B", difficulty: 1 },
-    { id: 3, region: "Jezreel Valley", mechanic: "C", difficulty: 1 },
-    { id: 4, region: "Sharon",         mechanic: "B", difficulty: 2 },
-    { id: 5, region: "Tel Aviv–Jaffa", mechanic: "A", difficulty: 2 },
-    { id: 6, region: "Jerusalem",      mechanic: "C", difficulty: 2 },
-    { id: 7, region: "Negev",          mechanic: "A", difficulty: 3 },
-    { id: 8, region: "Arava & Eilat",  mechanic: "B", difficulty: 3 }
+    { id: 1, region: "Galilee",        mechanic: "P", level: 1 },
+    { id: 2, region: "Haifa & Carmel", mechanic: "B", level: 1 },
+    { id: 3, region: "Jezreel Valley", mechanic: "D", level: 1 },
+    { id: 4, region: "Sharon",         mechanic: "S", level: 2 },
+    { id: 5, region: "Tel Aviv–Jaffa", mechanic: "P", level: 2 },
+    { id: 6, region: "Jerusalem",      mechanic: "D", level: 2 },
+    { id: 7, region: "Negev",          mechanic: "S", level: 3 },
+    { id: 8, region: "Arava & Eilat",  mechanic: "B", level: 3 }
   ]
 };
 
 Game.STRINGS = {
   gameTitle: "If You Will It",
-  gameSubtitle: "A Herzl adventure",
+  gameSubtitle: "Raise the flag. Build Altneuland.",
   studio: "OYO Studios",
   play: "Play",
   continue: "Continue",
@@ -49,23 +72,26 @@ Game.STRINGS = {
   next: "Next",
   intro: [
     "1896. One man. One big dream.",
-    "Win short quests from Herzl's life.",
-    "Raise the flag over the whole map."
+    "Win quests to raise the flag over every region.",
+    "Then earn Support and build Altneuland, the land of the future."
   ],
   introHint: "Click or press Enter",
   mobileTitle: "Best played on a computer",
   mobileText: "This game is made for mouse and keyboard on a desktop or laptop screen.",
   playAnyway: "Play anyway",
-  stars: "Stars",
-  streak: "Day streak",
+  coin: "✦",
+  coinName: "Support",
+  streak: "day streak",
   daily: "Daily Quest",
   dailyDone: "Daily done ✓",
-  dailyLocked: "Daily unlocks after quest 3",
+  dailyLocked: "Daily: win quest 3",
   dailyBanner: "DAILY QUEST",
   dailyTitle: "Today's Challenge",
-  dailyStory: "A new challenge every day. Win it to gild a region in gold!",
+  dailyStory: "A new challenge every day. Win it for bonus Support and a gold border!",
   pickGold: "Daily won! Click a won region to give it a gold border.",
   allGold: "Every region is already golden!",
+  collect: "Collect",
+  collected: "Collected",
   album: "Postcard Album",
   albumCount: "{n}/8 collected",
   settings: "Settings",
@@ -80,42 +106,59 @@ Game.STRINGS = {
   locked: "Locked",
   replayHint: "replay for ★★★",
   bestStars: "Best",
-  questListTitle: "Quests",
-  mapHint: "Click the glowing region (or press Enter) to start the next quest.",
+  questListTitle: "Regions",
+  altProgress: "Altneuland {n}/{max} built",
+  mapHint: "Click the glowing region (or press Enter) for the next quest. Click a flagged region to build it up.",
   questWon: "Quest won!",
   questLost: "Not this time…",
   score: "Score",
+  earned: "Support earned",
   newPostcard: "New postcard!",
   finaleLine: "If you will it, it is no dream.",
-  finaleSub: "You raised the flag over the whole map!",
-  pointHint: "Point at a listener with the mouse",
+  finaleSub: "Every flag is raised. Now build Altneuland!",
+  altFinaleLine: "Altneuland is built!",
+  altFinaleSub: "Every region is a landmark. The dream came true.",
   controls: "Controls",
   shortcuts: "Enter = confirm · Esc = back/pause · R = retry · M = mute",
-  mechanicNames: { A: "Press", B: "Journey", C: "Speech" },
+  level: "Level",
+  // region card (Altneuland)
+  buildTiers: ["Empty land", "Farm", "Village", "Town", "City", "Landmark"],
+  regionLevel: "Build {lv}/5",
+  income: "Earns {n} {c} per hour while you're away",
+  noIncome: "Build here to earn Support while you're away",
+  work: "Work here",
+  workSub: "Random challenge · level {lv}",
+  build: "Build {name}",
+  maxed: "Landmark complete ★",
+  cantAfford: "Need {n} more",
+  replayFlag: "Replay flag quest",
+  workTitle: "Work in {region}",
+  workStory: "Earn Support to build the region. Harder levels pay more.",
+  mechanicNames: { B: "Journey", P: "Press Rush", D: "Debate Duel", S: "Station Dash" },
   mechanicHelp: {
-    A: "Press SPACE (or click) when the needle is inside the gold zone.",
-    A2: "Two bars! SPACE/F for the top bar, J for the bottom bar.",
-    B: "↑/↓ or W/S to change lanes. Grab scrolls, dodge obstacles. SHIFT = dash.",
-    C: "Point at a listener and press the key that matches their symbol (1–4 or Q/W/E/R)."
+    B: "↑/↓ or W/S to change lanes. Grab scrolls, dodge obstacles. SHIFT = dash. Grab the magnet and shield!",
+    P: "Move the tray with the mouse (or A/D, ←/→). Catch the letters of the word in order. Avoid ink blots!",
+    D: "Type the objections before they reach Herzl's podium. Backspace drops the current word.",
+    S: "WASD or arrow keys. Grab tickets, dodge the porters and reach the train on the right!"
   },
   keycaps: {
-    A: ["SPACE", "Click"],
-    A2: ["SPACE", "F", "J"],
     B: ["↑", "↓", "W", "S", "SHIFT"],
-    C: ["Mouse", "1", "2", "3", "4"]
+    P: ["Mouse", "A", "D", "←", "→"],
+    D: ["Type A–Z", "Backspace"],
+    S: ["W", "A", "S", "D", "Arrows"]
   },
-  hud: { time: "Time", score: "Score", misses: "Misses", hearts: "Hearts", dash: "Dash" },
-  perfect: "Perfect!",
-  hit: "Hit!",
-  miss: "Miss",
+  hud: { time: "Time", score: "Score", misses: "Misses", hearts: "Hearts", dash: "Dash", word: "Word", station: "Station", combo: "Combo" },
+  wrongLetter: "Wrong!",
+  wordDone: "Word +",
+  allAboard: "All aboard!",
   quests: {
     1: { title: "The Big Idea", story: "Vienna, 1896: print \"The Jewish State\" before the deadline!" },
     2: { title: "Ticket to Basel", story: "Race across Europe to the First Zionist Congress." },
-    3: { title: "Opening Speech", story: "Basel, 1897: win over the delegates." },
-    4: { title: "Fundraiser", story: "Collect signatures for the cause on the road." },
-    5: { title: "The Newspaper", story: "Print the weekly paper, faster and faster!" },
-    6: { title: "The Royal Meeting", story: "1898: make your case to the visiting Kaiser's court." },
-    7: { title: "Altneuland", story: "Write the novel that imagines the future country." },
+    3: { title: "Opening Speech", story: "Basel, 1897: answer every doubt in the hall." },
+    4: { title: "Fundraiser", story: "Rush through the station to the next meeting." },
+    5: { title: "The Newspaper", story: "Print the weekly paper, letter by letter!" },
+    6: { title: "The Royal Meeting", story: "1898: answer the objections at the Kaiser's court." },
+    7: { title: "Altneuland", story: "Catch the train to finish the novel of the future country." },
     8: { title: "\"If you will it…\"", story: "The final journey: bring the dream all the way south." }
   },
   postcards: {

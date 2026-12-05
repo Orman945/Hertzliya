@@ -35,7 +35,7 @@
     quest: null, mech: null, state: "idle",
     timeLeft: 0, countdown: 0, lastCount: 0, floats: [], shakeT: 0, startT: 0, playMs: 0, keyPresses: 0, clicks: 0,
 
-    helpKey(q) { return q.mechanic === "A" && q.difficulty >= CFG().timingDual.fromDifficulty ? "A2" : q.mechanic; },
+    helpKey(q) { return q.mechanic; },
 
     start(quest) {
       const api = {
@@ -58,10 +58,10 @@
 
       const d = Game.Storage.data;
       d.attempts = d.attempts || {};
-      const key = quest.isDaily ? "daily-" + quest.date : String(quest.id);
+      const key = quest.isDaily ? "daily-" + quest.date : quest.kind === "work" ? "work-" + quest.id : String(quest.id);
       d.attempts[key] = (d.attempts[key] || 0) + 1;
       Game.Storage.save();
-      Game.Analytics.log("quest_start", { questId: quest.id, mechanic: quest.mechanic, difficulty: quest.difficulty, isDaily: quest.isDaily, attemptNumber: d.attempts[key] });
+      Game.Analytics.log("quest_start", { questId: quest.id, kind: quest.kind, mechanic: quest.mechanic, level: quest.level, isDaily: quest.isDaily, attemptNumber: d.attempts[key] });
       if (Game.Debug) Game.Debug.onQuestStart(quest);
     },
 
@@ -112,6 +112,7 @@
       if (this.state !== "playing" && this.state !== "countdown") return;
       this.prevState = this.state;
       this.state = "paused";
+      if (this.mech.clearInput) this.mech.clearInput();
       UI.showPause(true);
     },
     resume() {
@@ -139,14 +140,16 @@
       CFG().quest.starThresholds.forEach(t => { if (ratio >= t) stars++; });
       if (how === "quit") stars = 0;
       const won = how !== "quit" && stars >= 1;
+      const rawRatio = m.score / this.par;
+      const coins = how === "quit" ? 0 : Game.Quests.coinsFor(q.level, rawRatio, won);
       Game.Analytics.log("quest_end", {
-        questId: q.id, result: how === "quit" ? "quit" : won ? "win" : "lose",
-        score: m.score, maxScore: Math.round(this.par), stars, durationMs: Math.round(this.playMs),
+        questId: q.id, kind: q.kind, result: how === "quit" ? "quit" : won ? "win" : "lose",
+        score: m.score, maxScore: Math.round(this.par), stars, coins, durationMs: Math.round(this.playMs),
         misses: m.misses, heartsLeft: m.hearts, keyPresses: this.keyPresses, clicks: this.clicks, dashesUsed: m.stats.dashesUsed,
-        mechanic: q.mechanic, difficulty: q.difficulty, isDaily: q.isDaily
+        mechanic: q.mechanic, level: q.level, isDaily: q.isDaily
       });
-      if (how === "quit") { App.toMap(); return; }
-      App.onQuestEnd({ quest: q, won, stars, score: m.score, ratio });
+      if (how === "quit") { App.toMap(q.kind === "work" ? { regionId: q.id } : null); return; }
+      App.onQuestEnd({ quest: q, won, stars, score: m.score, ratio, coins });
     }
   };
 
@@ -185,6 +188,8 @@
       const small = window.innerWidth < CFG().ui.mobileWarnBelowPx || Game.Util.isTouchDevice();
       if (small && !sessionStorage.getItem("oyo_herzl_anyway")) $("mobile-overlay").hidden = false;
 
+      // keep the "Collect" button fresh while the map is open
+      setInterval(() => { if (UI.current === "map") UI.updateCollect(); }, 20000);
       UI.show("title");
       if (Game.Util.debug && Game.Debug) Game.Debug.init(this, Runner);
       requestAnimationFrame(loop);
@@ -197,6 +202,11 @@
       click("btn-intro-skip", e => { e.stopPropagation(); Game.Analytics.log("intro_skipped", { panel: this.introIndex }); this.endIntro(); });
       document.querySelector("#screen-intro .intro-box").addEventListener("click", () => this.introNext());
       click("btn-card-back", () => UI.closeCard());
+      click("btn-reg-back", () => UI.closeCard());
+      click("btn-reg-work", () => this.startWork(UI.regionId));
+      click("btn-reg-build", () => this.buildRegion(UI.regionId));
+      click("btn-reg-replay", () => { const id = UI.regionId; this.openQuest(id); });
+      click("btn-collect", () => this.collect());
       click("btn-card-start", () => this.startCurrentCard());
       click("btn-daily", () => this.openDaily());
       click("btn-album", () => { UI.renderAlbum(); UI.show("album"); });
@@ -243,8 +253,8 @@
       const onButton = document.activeElement && document.activeElement.tagName === "BUTTON";
       if (!$("mobile-overlay").hidden) return;
 
-      if (code === "KeyM") {
-        // M toggles mute everywhere (no mechanic uses M)
+      if (code === "KeyM" && scr !== "game") {
+        // M toggles mute (not during a mini-game: Debate Duel uses every letter)
         Game.Audio.toggleMute();
         if (scr === "settings") UI.renderSettings();
         return;
@@ -269,12 +279,13 @@
       }
       if (scr === "map") {
         if (code === "Escape") {
-          if (UI.cardOpen()) UI.closeCard();
+          if (UI.cardOpen() || UI.regionOpen()) UI.closeCard();
           else if (Game.Map.pickMode) this.setPickMode(false);
           return;
         }
         if (code === "Enter") {
           if (UI.cardOpen()) this.startCurrentCard();
+          else if (UI.regionOpen()) this.startWork(UI.regionId);
           else { const n = Game.Storage.nextQuestId(); if (n && !Game.Map.pickMode) this.openQuest(n); }
         }
         return;
@@ -305,22 +316,21 @@
     },
 
     /* ---------- map ---------- */
-    toMap() {
+    toMap(opts) {
       UI.closeCard();
       this.refreshMap();
       UI.show("map");
-      const allWon = Game.Storage.wonCount() === CFG().quests.length;
-      Game.Map.showFinale(allWon);
-      $("finale-text").classList.toggle("show", allWon);
-      const p = this.pending;
+      this.setFinaleText();
+      const p = this.pending || opts || null;
       this.pending = null;
+      if (p && p.regionId) UI.openRegion(p.regionId);
       if (p && p.fillId) {
         Game.Map.refresh(p.fillId);
         setTimeout(() => {
           Game.Audio.play("flag");
           Game.Map.animateFill(p.fillId, () => {
             Game.Analytics.log("region_filled", { regionId: p.fillId, totalRegionsWon: Game.Storage.wonCount() });
-            if (allWon && !Game.Storage.data.finaleSeen) this.finale();
+            if (Game.Storage.wonCount() === CFG().quests.length && !Game.Storage.data.finaleSeen) this.finale();
           });
         }, 250);
       }
@@ -338,13 +348,52 @@
       });
     },
 
+    setFinaleText() {
+      const allWon = Game.Storage.wonCount() === CFG().quests.length;
+      const allBuilt = Game.Storage.buildTotal() >= CFG().quests.length * CFG().economy.maxBuild;
+      Game.Map.showFinale(allWon);
+      document.querySelector(".finale-line").textContent = allBuilt ? Game.STRINGS.altFinaleLine : Game.STRINGS.finaleLine;
+      document.querySelector(".finale-sub").textContent = allBuilt ? Game.STRINGS.altFinaleSub : Game.STRINGS.finaleSub;
+      $("finale-text").classList.toggle("show", allWon);
+    },
+
     finale() {
       Game.Storage.data.finaleSeen = true;
       Game.Storage.save();
-      Game.Map.showFinale(true);
-      $("finale-text").classList.add("show");
+      this.setFinaleText();
       Game.Audio.play("win");
       UI.confetti(4000);
+    },
+
+    /* ---------- Altneuland ---------- */
+    startWork(id) {
+      if (!id || !Game.Storage.data.regions[id].won) return;
+      const q = Game.Quests.work(id);
+      this.lastQuest = q;
+      Runner.start(q);
+    },
+    buildRegion(id) {
+      if (!id) return;
+      if (!Game.Quests.build(id)) return;
+      Game.Audio.play("flag");
+      this.refreshMap();
+      UI.openRegion(id);
+      UI.confetti(1200);
+      const d = Game.Storage.data;
+      if (Game.Storage.buildTotal() >= CFG().quests.length * CFG().economy.maxBuild && !d.altFinaleSeen) {
+        d.altFinaleSeen = true;
+        Game.Storage.save();
+        Game.Analytics.log("altneuland_complete", { totalCoinsEarned: d.totalCoinsEarned, sessions: d.sessions, daysSinceFirstPlay: Game.Util.daysBetween(d.firstPlayDate, Game.Util.today()) });
+        this.setFinaleText();
+        Game.Audio.play("win");
+        UI.confetti(5000);
+      }
+    },
+    collect() {
+      const n = Game.Quests.collectIdle();
+      if (n > 0) { Game.Audio.play("perfect"); }
+      this.refreshMap();
+      if (UI.regionId) UI.openRegion(UI.regionId);
     },
 
     setPickMode(on) {
@@ -373,7 +422,8 @@
         return;
       }
       if (!Game.Storage.isUnlocked(id)) return;
-      this.openQuest(id);
+      if (d.regions[id].won) UI.openRegion(id);
+      else this.openQuest(id);
     },
 
     openQuest(id) {
@@ -400,20 +450,26 @@
       res.newPostcard = false;
       // keep a pending flag animation if the player retried right after a first win
       const pending = this.pending || {};
+      if (res.coins) Game.Quests.addCoins(res.coins);
+      if (q.kind === "work") pending.regionId = q.id;
       if (res.won) {
         Game.Audio.play("win");
         if (q.isDaily) {
           if (!Game.Quests.dailyDoneToday()) {
             const streak = Game.Quests.recordDailyWin();
-            Game.Analytics.log("daily_win", { date: q.date, streak });
+            res.dailyBonus = Game.Quests.dailyReward(streak);
+            Game.Quests.addCoins(res.dailyBonus);
+            Game.Analytics.log("daily_win", { date: q.date, streak, bonus: res.dailyBonus });
             pending.pickGold = true;
           }
-        } else {
+        } else if (q.kind === "flag") {
           const r = d.regions[q.id];
           const first = !r.won;
           r.won = true;
           r.stars = Math.max(r.stars, res.stars);
           if (first) {
+            res.coins += CFG().economy.firstFlagBonus;
+            Game.Quests.addCoins(CFG().economy.firstFlagBonus);
             if (d.postcards.indexOf(q.id) < 0) d.postcards.push(q.id);
             res.newPostcard = true;
             pending.fillId = q.id;
@@ -423,7 +479,7 @@
       } else {
         Game.Audio.play("lose");
       }
-      this.pending = (pending.fillId || pending.pickGold) ? pending : null;
+      this.pending = (pending.fillId || pending.pickGold || pending.regionId) ? pending : null;
       UI.renderResults(res);
       UI.show("results");
     },

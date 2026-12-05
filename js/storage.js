@@ -11,9 +11,13 @@
 
   function fresh(keepPlayer) {
     const regions = {};
-    Game.CONFIG.quests.forEach(q => { regions[q.id] = { won: false, stars: 0, gold: false }; });
+    Game.CONFIG.quests.forEach(q => { regions[q.id] = { won: false, stars: 0, gold: false, build: 0 }; });
     return {
-      version: 1,
+      version: 2,
+      coins: 0,
+      totalCoinsEarned: 0,
+      lastCollect: Date.now(),
+      altFinaleSeen: false,
       regions,
       totalStars: 0,
       postcards: [],
@@ -32,10 +36,15 @@
     load() {
       let d = null;
       try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; }
-      if (!d || d.version !== 1) d = fresh();
+      if (d && d.version === 1) {
+        // v0.1 save: keep progress, add Altneuland fields
+        d.version = 2; d.coins = 0; d.totalCoinsEarned = 0; d.lastCollect = Date.now(); d.altFinaleSeen = false;
+      }
+      if (!d || d.version !== 2) d = fresh();
       // make sure every region exists (CONFIG could have changed)
       Game.CONFIG.quests.forEach(q => {
-        if (!d.regions[q.id]) d.regions[q.id] = { won: false, stars: 0, gold: false };
+        if (!d.regions[q.id]) d.regions[q.id] = { won: false, stars: 0, gold: false, build: 0 };
+        if (d.regions[q.id].build === undefined) d.regions[q.id].build = 0;
       });
       this.data = d;
       this.recount();
@@ -55,6 +64,9 @@
       let t = 0;
       Object.keys(this.data.regions).forEach(k => { t += this.data.regions[k].stars || 0; });
       this.data.totalStars = t;
+    },
+    buildTotal() {
+      return Object.keys(this.data.regions).reduce((t, k) => t + (this.data.regions[k].build || 0), 0);
     },
     wonCount() {
       return Object.keys(this.data.regions).filter(k => this.data.regions[k].won).length;

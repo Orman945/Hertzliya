@@ -17,63 +17,84 @@ Desktop only: Chrome, Edge or Firefox, mouse and keyboard. On phones or small wi
 | Action | Mouse | Keyboard |
 |---|---|---|
 | Select / confirm | click | Enter |
-| Press (timing) | left-click (top bar) | Space or F (top bar), J (bottom bar at difficulty 3) |
 | Journey (lanes) | — | ↑/↓ or W/S change lane, Shift = dash |
-| Speech (match) | point at a listener | 1–4 or Q/W/E/R |
+| Press Rush (catch letters) | move the tray | A/D or ←/→ |
+| Debate Duel (typing) | — | type the words, Backspace drops the current word |
+| Station Dash (top-down) | — | WASD or arrow keys |
 | Pause / back | ⏸ button | Esc |
-| Retry / mute | buttons | R / M |
+| Retry / mute | buttons | R / M (M is off during mini-games because Debate Duel uses every letter) |
 
-## The game
+## The game (v0.2)
 
-- **8 quests** on the map, north to south, each using one of 3 mechanics:
-  - **A · Press:** stop the needle in the gold zone. The needle speeds up and the zone shrinks after each hit. At difficulty 3 there are two bars at once.
-  - **B · Journey:** a 4-lane side-scroller. Collect scrolls (signatures), dodge luggage, sheep and rain clouds. You have 3 hearts and a dash with a cooldown.
-  - **C · Speech:** point at a listener and press the key that matches their symbol before their patience runs out.
-- **Stars:** 0–3 per quest, based on score vs. the *par* score (see below). 1 star or more = win. The goal is 24/24 stars.
-- **Daily Quest:** unlocks after quest 3. It is the same for everyone on the same date. Winning it gives a gold border to a region of your choice and grows your **day streak**.
-- **Postcard album:** every region you win unlocks a postcard with a short Herzl fact.
-- **Finale:** winning all 8 shows a Star of David and "If you will it, it is no dream."
+**Act I: raise the flag.** There are 8 flag quests on the map, north to south. Each one uses one of 4 mini-games:
+- **Journey:** a 4-lane side-scroller. Collect scrolls and dodge luggage, sheep and rain clouds. Obstacle walls leave one gap. Power-ups: a magnet (pulls scrolls in) and a shield (blocks one hit). Dash with Shift.
+- **Press Rush:** letters fall from the printing press. Catch the letters of the word in order with the tray. Wrong letters break your combo, ink blots cost a heart, and golden quills are a bonus.
+- **Debate Duel:** objections fly toward Herzl's podium. Type each one before it arrives. Longer words appear at higher levels.
+- **Station Dash:** walk through a random 1890s station to the train. Grab tickets and dodge the porters. Each train you catch starts a new, busier station.
+
+Stars: 0–3 per flag quest, based on score vs. par. 1 star or more wins. The goal is 24/24 stars.
+
+**Act II: build Altneuland** (the long-term loop).
+- Every mini-game pays **Support ✦** coins. Better scores and higher levels pay more.
+- Click a flagged region to open its card. There you can:
+  - **Work here:** a random mini-game at the region's level. The level goes up with each building, so it gets harder and pays more.
+  - **Build:** Empty land → Farm → Village → Town → City → Landmark, for 5 builds per region and 40 in total.
+- Each build earns Support while you're away. A **Collect** button appears when you come back (it holds at most 8 hours).
+- **Daily Quest:** unlocks after quest 3. It is the same for everyone that day, pays a bonus that grows with your **streak**, and gives a gold border.
+- **Finale 1:** every flag raised. **Finale 2:** all 40 builds ("Altneuland is built!").
+
+**Economy targets** (from a simulation, `CONFIG.economy`): about **9–10 hours of active play** to finish Altneuland. At 30 minutes a day that is about 19 days. Better players are faster (about 8.6 h) and weaker players slower (about 11.7 h). The first build is affordable right after the first few flags.
 
 ## Tuning the balance (CONFIG)
 
-All balance numbers live in **`js/config.js` → `Game.CONFIG`**. All text lives in **`Game.STRINGS`** in the same file. Change a number there, then reload the page. No other code edits are needed.
+All numbers live in **`js/config.js` → `Game.CONFIG`**, and all text lives in `Game.STRINGS`. Reload the page after a change.
 
 | Key | What it does |
 |---|---|
 | `version` | Bump for every playtest build. It is shown in Settings and written to every log event. |
-| `quest.durationSec` | Length of each mini-game. |
-| `quest.starThresholds` | Share of the par score needed for 1/2/3 stars. |
-| `difficulty[1..3]` | Multipliers: `speed` (needle and scroll speed), `density` (spawn rate), `window` (gold zone size and listener patience). |
-| `timing.*` | Needle speed, speed-up per hit, zone width, shrink per hit, misses allowed, points. |
-| `timingDual.*` | Dual-bar mode: from which difficulty, keys, and the bottom bar's speed. |
-| `dodge.*` | Lanes, scroll speed, spawn timers, hearts, dash length and cooldown. |
-| `persuade.*` | Spawn timer, patience, max listeners on screen, misses allowed, keys. |
-| `map.*` | Flag wipe and pulse timing. |
-| `daily.*` | Which quest unlocks the daily, and its difficulty pool. |
+| `quest.durationSec`, `quest.starThresholds` | Mini-game length, and the share of par needed for 1/2/3 stars. |
+| `levels.*` | How difficulty grows per level: speed, spawn density, and "window" (tray width and similar). |
+| `dodge.*` | Journey: speeds, spawn timers, hearts, dash, power-ups, walls. |
+| `pressRush.*` | Fall speed, spawn timer, chance of the right letter / ink / quill, tray size, word list. |
+| `debate.*` | Word speed, spawn timer, hearts, points, word lists, and the word-length mix per level. |
+| `station.*` | Grid size, player and porter speed, porters per level and per station, obstacle density, tickets, points. |
+| `economy.*` | Coins per quest, build cost curve, idle income and cap, daily bonus, first-flag bonus. |
+| `workPool` | Which mini-games "Work here" can roll. |
+| `quests` | Act I order: region, mechanic and level of each flag quest. |
 
-**Par score** (what "100%" means):
-- **Press:** one hit per needle pass on every bar, without perfect bonuses. Perfect hits are how you go above par.
-- **Journey:** collecting every scroll that spawns.
-- **Speech:** converting every listener that spawns.
+**Par score** (100%):
+- **Journey:** every scroll that spawns.
+- **Press Rush:** every correct letter that spawns (word bonuses and quills go above par).
+- **Debate Duel:** every word that spawns.
+- **Station Dash:** one station every `parSecPerStation` seconds, with half the tickets.
 
-Scores are capped at 100% of par. The balance has **not been playtested yet**: tune the values from playtest data.
+The balance has **not been playtested yet**.
 
 ## Playtesting tools
 
-- **Playtest log:** every event is saved to `localStorage` (`oyo_herzl_log_v1`, last 2,000 events). It covers `session_start`, `quest_start`, `quest_end` (score, par, stars, duration, misses, hearts left, key presses, clicks, dashes), `region_filled`, `daily_win`, `screen_view`, `intro_skipped` and `settings_reset`.
+- **Playtest log:** every event is saved to `localStorage` (`oyo_herzl_log_v1`, last 2,000 events). It covers:
+  - `session_start`, `screen_view`, `intro_skipped` and `settings_reset`;
+  - `quest_start` and `quest_end` (kind, mechanic, level, score, par, stars, coins, duration, misses, hearts left, key presses, clicks, dashes);
+  - `region_filled`, `daily_win`, `building_upgraded`, `idle_collected` and `altneuland_complete`.
 - **Export:** Settings → "Export playtest log" copies the JSON and downloads `herzl-log-<playerId>-<date>.json`. Ask each playtester to send you this file.
 - **Debug mode:** add `?debug=1` to the URL and open the "DEBUG" box (bottom-right). It has:
   - live FPS;
   - sliders that change speeds and spawn rates live;
-  - "Win quest", "Unlock all" and "Clear daily today" buttons;
+  - "Win quest", "Unlock all", "Clear daily today", "+1000 coins" and "+8 h idle" buttons;
   - the active mechanic's CONFIG and par score.
 - **Testing the daily and streak:** in debug mode, add `&date=YYYY-MM-DD` to fake today's date.
 
-Questions the log answers: win rate per quest, attempts before the first win, stars distribution, time per quest, where players quit, and day-2 return (`daysSinceFirstPlay ≥ 1`).
+Questions the log answers:
+- win rate per quest and per mechanic;
+- attempts before the first win;
+- stars distribution and time per quest;
+- where players quit;
+- coins per minute and time between builds;
+- day-2 return (`daysSinceFirstPlay ≥ 1`).
 
 ## Saves
 
-Saves go to `localStorage` key `oyo_herzl_save_v1`. Settings → "Reset progress" (click twice) clears progress but keeps the player id, so the logs stay linked to the same player.
+Saves go to `localStorage` key `oyo_herzl_save_v1` (schema version 2; v0.1 saves are upgraded automatically). Settings → "Reset progress" (click twice) clears progress but keeps the player id, so the logs stay linked to the same player.
 
 ## File structure
 
@@ -86,10 +107,11 @@ js/storage.js         save / load / reset
 js/analytics.js       event log + export
 js/audio.js           WebAudio sound effects + mute
 js/map.js             SVG map, regions, flag wipe, finale
-js/quests.js          quest data + daily quest + streak
-js/games/timing.js    Mechanic A (Press)
-js/games/dodge.js     Mechanic B (Journey)
-js/games/persuade.js  Mechanic C (Speech)
+js/quests.js          flag / work / daily quests, Support economy, idle income
+js/games/dodge.js     Journey (B)
+js/games/pressrush.js Press Rush (P)
+js/games/debate.js    Debate Duel (D)
+js/games/station.js   Station Dash (S)
 js/ui.js              screens, panel, quest card, results, album, settings
 js/debug.js           ?debug=1 panel
 js/main.js            boot, stage scaling, input, game loop, flow
@@ -104,10 +126,17 @@ Everything is vanilla HTML, CSS and JS: no frameworks, no build step, no backend
 - **New playtest version:** bump `CONFIG.version`, commit, push, and log the version on Trello.
 - Check the link in an incognito window to make sure it is public.
 
+## Changelog
+
+- **v0.2.0:** Altneuland build layer (Support coins, 40 builds, idle income, collect), 3 new mini-games (Press Rush, Debate Duel, Station Dash), Journey power-ups and walls, continuous difficulty levels, a daily bonus that grows with the streak, and automatic v1 save migration.
+- **v0.1.0:** first MVP (8 flag quests, 3 mechanics, daily, album, log, debug).
+
 ## Known issues / not yet done
 
 - Balance is untested. Expect to tune `starThresholds`, speeds and spawn timers after the first playtests.
 - On small bands of the map, the star row can overlap the flag stripes.
+- Herzl in Station Dash is a simple top-down figure.
+- v0.2 dropped the v0.1 "needle" and "Speech" games after Omer's feedback (frustrating or boring).
 - English only. Hebrew is a "later" item in the PRD.
 - No background music yet (a "later" item).
 
