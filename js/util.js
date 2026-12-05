@@ -44,7 +44,7 @@
 
     /* difficulty multipliers for a level number (see CONFIG.levels) */
     diff(level) {
-      const L = Game.CONFIG.levels, n = Math.max(1, level) - 1;
+      const L = Game.CONFIG.levels, n = Math.min(L.maxLevel || 99, Math.max(1, level)) - 1;
       return {
         speed: 1 + L.speedPerLevel * n,
         density: 1 + L.densityPerLevel * n,

@@ -48,7 +48,7 @@
         </div>
         <aside id="panel">
           <header class="panel-head">
-            <div class="panel-title"></div>
+            <div class="panel-title"><span id="panel-title-text"></span><span id="gen-chip" class="gen-chip"></span></div>
             <div class="hud-row">
               <div class="hud-chip" id="hud-stars" title="Flag quest stars"></div>
               <div class="hud-chip hud-coins" id="hud-coins" title="Support"></div>
@@ -59,7 +59,7 @@
           </header>
 
           <div id="panel-list" class="panel-body">
-            <div class="list-head"><h2 id="quest-list-title"></h2><div id="alt-progress" class="alt-progress"></div></div>
+            <div class="list-head"><h2 id="quest-list-title"></h2><div id="alt-progress" class="alt-progress"></div><button id="btn-nextgen" class="btn btn-nextgen" hidden></button></div>
             <ol id="quest-list"></ol>
             <p id="map-hint" class="small muted"></p>
           </div>
@@ -103,13 +103,27 @@
             </div>
           </div>
 
+          <div id="panel-missions" class="panel-body card" hidden>
+            <div class="sub-head"><h2 id="mis-title" class="sub-title"></h2><button id="btn-mis-back" class="btn btn-ghost"></button></div>
+            <p id="mis-sub" class="sub-text"></p>
+            <div id="mis-list" class="mis-list"></div>
+            <div id="mis-bonus" class="mis-row mis-bonus"></div>
+          </div>
+
+          <div id="panel-perks" class="panel-body card" hidden>
+            <div class="sub-head"><h2 id="perk-title" class="sub-title"></h2><button id="btn-perk-back" class="btn btn-ghost"></button></div>
+            <p id="perk-sub" class="sub-text"></p>
+            <div id="perk-list" class="perk-list"></div>
+          </div>
+
           <footer class="panel-foot">
+            <button id="btn-missions" class="btn btn-missions"><span id="missions-label"></span><span id="missions-badge" class="badge" hidden></span></button>
+            <button id="btn-perks" class="btn btn-perks"></button>
             <button id="btn-album" class="btn btn-ghost"></button>
             <button id="btn-settings" class="btn btn-ghost"></button>
           </footer>
         </aside>
         <div id="pick-banner" class="pick-banner" hidden></div>
-        <canvas id="confetti" width="1280" height="720"></canvas>
       </section>
 
       <!-- MINI-GAME -->
@@ -145,11 +159,30 @@
           <div id="res-stars" class="res-stars"></div>
           <div id="res-score" class="res-score"></div>
           <div id="res-coins" class="res-coins"></div>
+          <div id="res-missions" class="res-missions"></div>
           <div id="res-postcard" class="postcard flip" hidden></div>
           <div class="row">
             <button id="btn-retry" class="btn btn-ghost"></button>
             <button id="btn-continue" class="btn btn-big"></button>
           </div>
+        </div>
+      </section>
+
+      <!-- LEGACY (Altneuland complete -> Next Generation) -->
+      <section id="screen-legacy" class="screen">
+        <div class="legacy-box">
+          <h2 id="leg-title"></h2>
+          <p id="leg-sub" class="leg-sub"></p>
+          <div id="leg-stats" class="leg-stats"></div>
+          <div class="leg-next">
+            <h3 id="leg-next-title"></h3>
+            <ul id="leg-next-list"></ul>
+          </div>
+          <div class="row">
+            <button id="btn-legacy-later" class="btn btn-ghost"></button>
+            <button id="btn-legacy-go" class="btn btn-big btn-gold"></button>
+          </div>
+          <div id="leg-hall" class="leg-hall"></div>
         </div>
       </section>
 
@@ -180,6 +213,8 @@
         </div>
       </section>
 
+      <canvas id="confetti" width="1280" height="720"></canvas>
+
       <!-- small-screen / touch notice -->
       <div id="mobile-overlay" class="overlay" hidden>
         <div class="overlay-box">
@@ -201,6 +236,7 @@
   <script src="js/audio.js"></script>
   <script src="js/map.js"></script>
   <script src="js/quests.js"></script>
+  <script src="js/missions.js"></script>
   <script src="js/games/dodge.js"></script>
   <script src="js/games/pressrush.js"></script>
   <script src="js/games/debate.js"></script>

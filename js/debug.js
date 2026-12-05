@@ -36,7 +36,8 @@
       let html = '<button id="dbg-toggle">DEBUG ▸</button> FPS: <b id="dbg-fps">-</b><div id="dbg-body" hidden>' +
         "<h3>v" + Game.CONFIG.version + " · date: " + Game.Util.today() + "</h3>" +
         '<div class="small">Override date: add &amp;date=YYYY-MM-DD to the URL</div>' +
-        '<div><button id="dbg-win">Win quest</button><button id="dbg-unlock">Unlock all</button><button id="dbg-daily">Clear daily today</button><button id="dbg-coins">+1000 coins</button><button id="dbg-idle">+8 h idle</button></div>' +
+        '<div><button id="dbg-win">Win quest</button><button id="dbg-unlock">Unlock all</button><button id="dbg-daily">Clear daily today</button><button id="dbg-coins">+1000 coins</button><button id="dbg-idle">+8 h idle</button>' +
+        '<button id="dbg-missions">Complete missions</button><button id="dbg-alt">Finish Altneuland</button></div>' +
         "<h3>Sliders (live)</h3>";
       SLIDERS.forEach(([path, min, max, step]) => {
         const id = "dbg-" + path.replace(/\./g, "-");
@@ -84,6 +85,18 @@
         Game.Storage.data.lastCollect -= 8 * 3600000;
         Game.Storage.save();
         if (Game.UI.current === "map") Game.UI.updateCollect();
+      });
+      document.getElementById("dbg-missions").addEventListener("click", () => {
+        const t = Game.Missions.today();
+        if (t) { t.list.forEach(m => { m.p = m.n; }); Game.Storage.save(); }
+        if (Game.UI.current === "map") app.toMap();
+      });
+      document.getElementById("dbg-alt").addEventListener("click", () => {
+        const d = Game.Storage.data;
+        Game.CONFIG.quests.forEach(q => { const r = d.regions[q.id]; r.won = true; r.stars = Math.max(1, r.stars); r.build = 4; });
+        d.coins += 20000;
+        Game.Storage.save();
+        if (Game.UI.current === "map") app.toMap();
       });
       document.getElementById("dbg-daily").addEventListener("click", () => {
         const dl = Game.Storage.data.daily;

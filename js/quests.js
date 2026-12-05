@@ -2,20 +2,50 @@
 (function () {
   const E = () => Game.CONFIG.economy;
 
+  const G = () => Game.CONFIG.generations;
+
   const Quests = {
+    /* ---------- generations + perks ---------- */
+    gen() { return Game.Storage.data.generation || 1; },
+    genTitle(g) { const t = G().titles; return t[Math.min(t.length, g || this.gen()) - 1]; },
+    /* extra difficulty levels for later generations */
+    genLevels() { return Math.min(G().maxLevelBonus, G().levelStep * (this.gen() - 1)); },
+    genSupport(g) { return 1 + G().supportBonus * ((g || this.gen()) - 1); },
+    perkLv(id) { return (Game.Storage.data.perks || {})[id] || 0; },
+    perk(id) { return Game.CONFIG.perks.find(p => p.id === id); },
+    perkCost(id) {
+      const p = this.perk(id), lv = this.perkLv(id);
+      return lv >= p.cost.length ? null : p.cost[lv];
+    },
+    buyPerk(id) {
+      const d = Game.Storage.data, cost = this.perkCost(id);
+      if (cost === null || d.coins < cost) return false;
+      if (id === "patrons") this.collectIdle(true); // bank income at the old rate first
+      d.coins -= cost;
+      d.perks = d.perks || {};
+      d.perks[id] = this.perkLv(id) + 1;
+      Game.Storage.save();
+      Game.Analytics.log("perk_bought", { perk: id, level: d.perks[id], cost, generation: this.gen() });
+      return true;
+    },
+    /* multiplier on Support from quests and the daily bonus */
+    supportMult() { return this.genSupport() * (1 + this.perk("orator").value * this.perkLv("orator")); },
+    bonusSeconds() { return this.perk("stamina").value * this.perkLv("stamina"); },
+    altComplete() { return Game.Storage.buildTotal() >= Game.CONFIG.quests.length * E().maxBuild; },
+
     /* Act I flag quest for a region */
     get(id) {
       const q = Game.CONFIG.quests.find(q => q.id === id);
       if (!q) return null;
       const s = Game.STRINGS.quests[id];
-      return Object.assign({}, q, { title: s.title, story: s.story, kind: "flag", isDaily: false });
+      return Object.assign({}, q, { level: q.level + this.genLevels(), title: s.title, story: s.story, kind: "flag", isDaily: false });
     },
     all() { return Game.CONFIG.quests.map(q => this.get(q.id)); },
 
     /* ---------- Altneuland ---------- */
     workLevel(id) {
       const q = Game.CONFIG.quests.find(q => q.id === id);
-      return q.level + (Game.Storage.data.regions[id].build || 0);
+      return q.level + (Game.Storage.data.regions[id].build || 0) + this.genLevels();
     },
     /* A random mechanic from the pool (never the same one twice in a row for a region). */
     work(id) {
@@ -35,11 +65,13 @@
     buildCost(id) {
       const lv = Game.Storage.data.regions[id].build || 0;
       if (lv >= E().maxBuild) return null;
-      return Math.round(E().costBase * Math.pow(E().costGrowth, lv) * (1 + E().regionCostStep * (id - 1)));
+      return Math.round(E().costBase * Math.pow(E().costGrowth, lv) * (1 + E().regionCostStep * (id - 1)) *
+        (1 + G().costStep * (this.gen() - 1)) * (1 - this.perk("architect").value * this.perkLv("architect")));
     },
     /* Support coins for a finished quest */
     coinsFor(level, ratio, won) {
-      const c = E().coinBase * Math.min(ratio, E().maxRatio) * (1 + E().coinPerLevel * (level - 1));
+      const L = Math.min(Game.CONFIG.levels.maxLevel || 99, level);
+      const c = E().coinBase * Math.min(ratio, E().maxRatio) * (1 + E().coinPerLevel * (L - 1)) * this.supportMult();
       return Math.max(1, Math.round(won ? c : c * E().loseShare));
     },
     addCoins(n) {
@@ -61,12 +93,13 @@
     },
     incomePerHour(id) {
       const lv = id ? (Game.Storage.data.regions[id].build || 0) : Game.Storage.buildTotal();
-      return lv * E().idlePerLevelPerHour;
+      return Math.round(lv * E().idlePerLevelPerHour * this.genSupport() * (1 + this.perk("patrons").value * this.perkLv("patrons")) * 10) / 10;
     },
     /* Support waiting to be collected (earned while away, capped) */
+    idleCap() { return E().idleCapHours + this.perk("patrons").capHours * this.perkLv("patrons"); },
     idlePending() {
       const d = Game.Storage.data;
-      const hours = Math.min(E().idleCapHours, Math.max(0, (Date.now() - (d.lastCollect || Date.now())) / 3600000));
+      const hours = Math.min(this.idleCap(), Math.max(0, (Date.now() - (d.lastCollect || Date.now())) / 3600000));
       return { amount: Math.floor(this.incomePerHour() * hours), hours };
     },
     /* silent = bank without a log line (used before building) */
@@ -80,7 +113,7 @@
       }
       // keep the fractional remainder by moving the clock only by the time that paid out
       const rate = this.incomePerHour();
-      if (rate > 0 && p.amount > 0 && p.hours < E().idleCapHours) d.lastCollect += p.amount / rate * 3600000;
+      if (rate > 0 && p.amount > 0 && p.hours < this.idleCap()) d.lastCollect += p.amount / rate * 3600000;
       else d.lastCollect = Date.now();
       Game.Storage.save();
       return p.amount;
@@ -88,7 +121,7 @@
 
     /* ---------- Daily ---------- */
     dailyUnlocked() {
-      return !!Game.Storage.data.regions[Game.CONFIG.daily.unlockAfterQuest].won;
+      return (Game.Storage.data.generation || 1) > 1 || !!Game.Storage.data.regions[Game.CONFIG.daily.unlockAfterQuest].won;
     },
     dailyDoneToday() {
       return Game.Storage.data.daily.lastWinDate === Game.Util.today();
@@ -107,14 +140,14 @@
       const pool = Game.CONFIG.workPool;
       const mechanic = pool[Math.floor(rnd() * pool.length)];
       const lp = Game.CONFIG.daily.levelPool;
-      const level = lp[Math.floor(rnd() * lp.length)];
+      const level = lp[Math.floor(rnd() * lp.length)] + this.genLevels();
       return {
         id: "daily", date, region: Game.STRINGS.dailyBanner, mechanic, level, kind: "daily",
         title: Game.STRINGS.dailyTitle, story: Game.STRINGS.dailyStory, isDaily: true
       };
     },
     dailyReward(streak) {
-      return Math.round(E().dailyCoins * (1 + E().dailyStreakBonus * Math.min(streak, E().dailyStreakCap)));
+      return Math.round(E().dailyCoins * (1 + E().dailyStreakBonus * Math.min(streak, E().dailyStreakCap)) * this.genSupport());
     },
     /* Record a daily win. Returns the new streak. */
     recordDailyWin() {

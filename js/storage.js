@@ -13,7 +13,13 @@
     const regions = {};
     Game.CONFIG.quests.forEach(q => { regions[q.id] = { won: false, stars: 0, gold: false, build: 0 }; });
     return {
-      version: 2,
+      version: 3,
+      generation: 1,
+      genStartDate: Game.Util.today(),
+      genWins: 0,
+      perks: {},
+      missions: null,
+      legacy: [],
       coins: 0,
       totalCoinsEarned: 0,
       lastCollect: Date.now(),
@@ -40,7 +46,12 @@
         // v0.1 save: keep progress, add Altneuland fields
         d.version = 2; d.coins = 0; d.totalCoinsEarned = 0; d.lastCollect = Date.now(); d.altFinaleSeen = false;
       }
-      if (!d || d.version !== 2) d = fresh();
+      if (d && d.version === 2) {
+        // v0.2 save: keep everything, add generations / perks / missions
+        d.version = 3; d.generation = 1; d.genStartDate = d.firstPlayDate || Game.Util.today(); d.genWins = 0;
+        d.perks = {}; d.missions = null; d.legacy = [];
+      }
+      if (!d || d.version !== 3) d = fresh();
       // make sure every region exists (CONFIG could have changed)
       Game.CONFIG.quests.forEach(q => {
         if (!d.regions[q.id]) d.regions[q.id] = { won: false, stars: 0, gold: false, build: 0 };
@@ -53,6 +64,28 @@
     save() {
       this.recount();
       try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* storage full or blocked */ }
+    },
+    /* Next Generation: empty map, no coins or buildings; keep perks, postcards, streak, missions, player. */
+    nextGeneration() {
+      const old = this.data;
+      const d = fresh(old);
+      d.seenIntro = true;
+      d.generation = (old.generation || 1) + 1;
+      d.genStartDate = Game.Util.today();
+      d.perks = old.perks || {};
+      d.missions = old.missions;
+      d.postcards = old.postcards;
+      d.daily = old.daily;
+      d.settings = old.settings;
+      d.attempts = old.attempts;
+      d.legacy = (old.legacy || []).concat([{ g: old.generation || 1, date: Game.Util.today(),
+        days: Game.Util.daysBetween(old.genStartDate || old.firstPlayDate, Game.Util.today()) + 1,
+        earned: Math.round(old.totalCoinsEarned || 0), wins: old.genWins || 0 }]);
+      d.coins = Game.CONFIG.generations.inheritance;
+      d.lastCollect = Date.now();
+      this.data = d;
+      this.save();
+      return d;
     },
     reset() {
       // keep the player id so playtest logs stay linked to the same person

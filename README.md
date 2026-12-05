@@ -24,7 +24,7 @@ Desktop only: Chrome, Edge or Firefox, mouse and keyboard. On phones or small wi
 | Pause / back | ⏸ button | Esc |
 | Retry / mute | buttons | R / M (M is off during mini-games because Debate Duel uses every letter) |
 
-## The game (v0.2)
+## The game (v0.3)
 
 **Act I: raise the flag.** There are 8 flag quests on the map, north to south. Each one uses one of 4 mini-games:
 - **Journey:** a 4-lane side-scroller. Collect scrolls and dodge luggage, sheep and rain clouds. Obstacle walls leave one gap. Power-ups: a magnet (pulls scrolls in) and a shield (blocks one hit). Dash with Shift.
@@ -41,9 +41,14 @@ Stars: 0–3 per flag quest, based on score vs. par. 1 star or more wins. The go
   - **Build:** Empty land → Farm → Village → Town → City → Landmark, for 5 builds per region and 40 in total.
 - Each build earns Support while you're away. A **Collect** button appears when you come back (it holds at most 8 hours).
 - **Daily Quest:** unlocks after quest 3. It is the same for everyone that day, pays a bonus that grows with your **streak**, and gives a gold border.
-- **Finale 1:** every flag raised. **Finale 2:** all 40 builds ("Altneuland is built!").
+- **Finale 1:** every flag raised. **Finale 2:** all 40 builds open the **Altneuland is built!** screen (stats + Next Generation).
 
-**Economy targets** (from a simulation, `CONFIG.economy`): about **9–10 hours of active play** to finish Altneuland. At 30 minutes a day that is about 19 days. Better players are faster (about 8.6 h) and weaker players slower (about 11.7 h). The first build is affordable right after the first few flags.
+**Return goals (v0.3).**
+- **Daily missions:** 3 small goals a day (unlock after the first flag, same set for everyone on a date), e.g. "Win 3 quests", "Win 2 Debate Duel quests", "Get ★★★", "Earn 180 Support", "Build something". Each is claimed for ✦ 60, plus ✦ 120 for all three. A red badge on the Missions button shows what is waiting.
+- **Herzl's Study (perks):** permanent upgrades bought with Support, kept forever: Orator (+10% quest Support per level), Patrons (+25% city income and +2 h storage), Stamina (+2 s per quest), Architect (−6% build costs), Diarist (+25% mission rewards). They compete with buildings for Support, so every coin is a choice.
+- **Next Generation (prestige):** after all 40 builds, pass the dream on. The map, buildings and coins reset (you start with ✦ 100). You keep perks, postcards, missions and the daily streak. Each generation gets **+25% Support** forever, quests **1 level harder** (max +5, and levels above 12 play like 12), buildings **+60% cost**, a new title (Dreamer → Visionary → Pioneer → Founder → Statesman → Legend) and a golden map border. Past generations are listed on the finale screen.
+
+**Economy targets** (simulation `sim/econ3.py`, not in the repo; numbers in `CONFIG`): generation 1 takes about **6 hours of active play** (~11 days at 30 min/day; v0.2 without missions/perks was ~9.6 h). Later generations take about 4.5 h (~9 days) because perks carry over.
 
 ## Tuning the balance (CONFIG)
 
@@ -60,6 +65,9 @@ All numbers live in **`js/config.js` → `Game.CONFIG`**, and all text lives in 
 | `station.*` | Grid size, player and porter speed, porters per level and per station, obstacle density, tickets, points. |
 | `economy.*` | Coins per quest, build cost curve, idle income and cap, daily bonus, first-flag bonus. |
 | `workPool` | Which mini-games "Work here" can roll. |
+| `missions.*` | Missions per day, rewards, the all-3 bonus and the mission pool. |
+| `perks` | Each perk's cost per level and its effect size. |
+| `generations.*` | Next Generation: Support bonus, level step, cost step, starting coins, titles. |
 | `quests` | Act I order: region, mechanic and level of each flag quest. |
 
 **Par score** (100%):
@@ -75,12 +83,13 @@ The balance has **not been playtested yet**.
 - **Playtest log:** every event is saved to `localStorage` (`oyo_herzl_log_v1`, last 2,000 events). It covers:
   - `session_start`, `screen_view`, `intro_skipped` and `settings_reset`;
   - `quest_start` and `quest_end` (kind, mechanic, level, score, par, stars, coins, duration, misses, hearts left, key presses, clicks, dashes);
-  - `region_filled`, `daily_win`, `building_upgraded`, `idle_collected` and `altneuland_complete`.
+  - `region_filled`, `daily_win`, `building_upgraded`, `idle_collected` and `altneuland_complete`;
+  - v0.3: `missions_new`, `mission_complete`, `mission_claimed`, `mission_bonus`, `perk_bought` and `generation_started`.
 - **Export:** Settings → "Export playtest log" copies the JSON and downloads `herzl-log-<playerId>-<date>.json`. Ask each playtester to send you this file.
 - **Debug mode:** add `?debug=1` to the URL and open the "DEBUG" box (bottom-right). It has:
   - live FPS;
   - sliders that change speeds and spawn rates live;
-  - "Win quest", "Unlock all", "Clear daily today", "+1000 coins" and "+8 h idle" buttons;
+  - "Win quest", "Unlock all", "Clear daily today", "+1000 coins", "+8 h idle", "Complete missions" and "Finish Altneuland" (all regions at build 4 + coins, so one more build triggers the finale) buttons;
   - the active mechanic's CONFIG and par score.
 - **Testing the daily and streak:** in debug mode, add `&date=YYYY-MM-DD` to fake today's date.
 
@@ -94,7 +103,7 @@ Questions the log answers:
 
 ## Saves
 
-Saves go to `localStorage` key `oyo_herzl_save_v1` (schema version 2; v0.1 saves are upgraded automatically). Settings → "Reset progress" (click twice) clears progress but keeps the player id, so the logs stay linked to the same player.
+Saves go to `localStorage` key `oyo_herzl_save_v1` (schema version 3; v0.1 and v0.2 saves are upgraded automatically). Settings → "Reset progress" (click twice) clears progress but keeps the player id, so the logs stay linked to the same player.
 
 ## File structure
 
@@ -107,7 +116,8 @@ js/storage.js         save / load / reset
 js/analytics.js       event log + export
 js/audio.js           WebAudio sound effects + mute
 js/map.js             SVG map, regions, flag wipe, finale
-js/quests.js          flag / work / daily quests, Support economy, idle income
+js/quests.js          flag / work / daily quests, Support economy, idle income, perks, generations
+js/missions.js        daily missions
 js/games/dodge.js     Journey (B)
 js/games/pressrush.js Press Rush (P)
 js/games/debate.js    Debate Duel (D)
@@ -128,6 +138,7 @@ Everything is vanilla HTML, CSS and JS: no frameworks, no build step, no backend
 
 ## Changelog
 
+- **v0.3.0:** return goals: daily missions, Herzl's Study perks, the "Altneuland is built!" finale screen and Next Generation prestige (Omer's pick). Daily stays unlocked in later generations. Save schema 3.
 - **v0.2.1:** the map is now drawn from real coordinates of Israel, including the Golan Heights (region 1 renamed "Galilee & Golan"). Stars sit in the sea to the west, build badges to the east, and the finale star moved to the Negev.
 - **v0.2.0:** Altneuland build layer (Support coins, 40 builds, idle income, collect), 3 new mini-games (Press Rush, Debate Duel, Station Dash), Journey power-ups and walls, continuous difficulty levels, a daily bonus that grows with the streak, and automatic v1 save migration.
 - **v0.1.0:** first MVP (8 flag quests, 3 mechanics, daily, album, log, debug).

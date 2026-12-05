@@ -46,7 +46,7 @@
       this.quest = quest;
       this.mech = Game.Mechanics[quest.mechanic](quest, api);
       this.par = this.mech.par();
-      this.timeLeft = CFG().quest.durationSec;
+      this.timeLeft = CFG().quest.durationSec + Game.Quests.bonusSeconds();
       this.countdown = CFG().ui.countdownSec;
       this.lastCount = -1;
       this.floats = []; this.shakeT = 0; this.playMs = 0; this.keyPresses = 0; this.clicks = 0;
@@ -207,6 +207,13 @@
       click("btn-reg-build", () => this.buildRegion(UI.regionId));
       click("btn-reg-replay", () => { const id = UI.regionId; this.openQuest(id); });
       click("btn-collect", () => this.collect());
+      click("btn-missions", () => this.openMissions());
+      click("btn-perks", () => this.openPerks());
+      click("btn-mis-back", () => UI.closeCard());
+      click("btn-perk-back", () => UI.closeCard());
+      click("btn-nextgen", () => this.showLegacy());
+      click("btn-legacy-go", () => this.nextGeneration());
+      click("btn-legacy-later", () => this.toMap());
       click("btn-card-start", () => this.startCurrentCard());
       click("btn-daily", () => this.openDaily());
       click("btn-album", () => { UI.renderAlbum(); UI.show("album"); });
@@ -279,13 +286,14 @@
       }
       if (scr === "map") {
         if (code === "Escape") {
-          if (UI.cardOpen() || UI.regionOpen()) UI.closeCard();
+          if (UI.cardOpen() || UI.regionOpen() || UI.subOpen()) UI.closeCard();
           else if (Game.Map.pickMode) this.setPickMode(false);
           return;
         }
         if (code === "Enter") {
           if (UI.cardOpen()) this.startCurrentCard();
           else if (UI.regionOpen()) this.startWork(UI.regionId);
+          else if (UI.subOpen()) return;
           else { const n = Game.Storage.nextQuestId(); if (n && !Game.Map.pickMode) this.openQuest(n); }
         }
         return;
@@ -297,6 +305,7 @@
         return;
       }
       if ((scr === "album" || scr === "settings") && code === "Escape") this.toMap();
+      if (scr === "legacy" && code === "Escape" && performance.now() - UI.shownAt > 700) this.toMap();
     },
 
     /* ---------- title + intro ---------- */
@@ -342,6 +351,7 @@
       const d = Game.Storage.data;
       const allGold = CFG().quests.every(q => d.regions[q.id].gold);
       Game.Map.svg.classList.toggle("golden", allGold);
+      Game.Map.svg.classList.toggle("legacy", Game.Quests.gen() > 1);
       UI.renderPanel({
         onSelect: id => this.onRegionClick(id),
         onHover: id => { Game.Map.highlight(id); UI.highlightRow(id); }
@@ -375,6 +385,7 @@
     buildRegion(id) {
       if (!id) return;
       if (!Game.Quests.build(id)) return;
+      Game.Missions.track("build", 1);
       Game.Audio.play("flag");
       this.refreshMap();
       UI.openRegion(id);
@@ -383,15 +394,57 @@
       if (Game.Storage.buildTotal() >= CFG().quests.length * CFG().economy.maxBuild && !d.altFinaleSeen) {
         d.altFinaleSeen = true;
         Game.Storage.save();
-        Game.Analytics.log("altneuland_complete", { totalCoinsEarned: d.totalCoinsEarned, sessions: d.sessions, daysSinceFirstPlay: Game.Util.daysBetween(d.firstPlayDate, Game.Util.today()) });
+        Game.Analytics.log("altneuland_complete", { totalCoinsEarned: d.totalCoinsEarned, sessions: d.sessions, generation: Game.Quests.gen(), daysSinceFirstPlay: Game.Util.daysBetween(d.firstPlayDate, Game.Util.today()) });
         this.setFinaleText();
         Game.Audio.play("win");
-        UI.confetti(5000);
+        UI.confetti(1600);
+        setTimeout(() => { if (UI.current === "map") this.showLegacy(); }, 1600);
       }
+    },
+
+    /* ---------- generations ---------- */
+    showLegacy() {
+      if (!Game.Quests.altComplete()) return;
+      UI.renderLegacy();
+      UI.show("legacy");
+      Game.Audio.play("win");
+      UI.confetti(5000);
+    },
+    nextGeneration() {
+      if (!Game.Quests.altComplete()) return;
+      const old = Game.Storage.data;
+      Game.Analytics.log("generation_started", { from: old.generation || 1, to: (old.generation || 1) + 1, totalCoinsEarned: Math.round(old.totalCoinsEarned || 0), genWins: old.genWins || 0 });
+      Game.Storage.nextGeneration();
+      Game.Map.pickMode = false;
+      this.toMap();
+      Game.Audio.play("flag");
+      UI.confetti(2500);
+      const banner = $("pick-banner");
+      banner.textContent = Game.Util.fmt(Game.STRINGS.newGenToast, { g: Game.Quests.gen() });
+      banner.hidden = false;
+      setTimeout(() => { if (!Game.Map.pickMode) banner.hidden = true; }, 4000);
+    },
+
+    /* ---------- missions + perks ---------- */
+    openMissions() {
+      if (!Game.Missions.today()) return;
+      UI.openMissions(i => {
+        const n = i === "bonus" ? Game.Missions.claimBonus() : Game.Missions.claim(i);
+        if (n > 0) { Game.Audio.play("perfect"); UI.confetti(900); }
+        this.refreshMap();
+        this.openMissions();
+      });
+    },
+    openPerks() {
+      UI.openPerks(id => {
+        if (Game.Quests.buyPerk(id)) { Game.Audio.play("flag"); UI.confetti(900); }
+        this.refreshMap();
+        this.openPerks();
+      });
     },
     collect() {
       const n = Game.Quests.collectIdle();
-      if (n > 0) { Game.Audio.play("perfect"); }
+      if (n > 0) { Game.Audio.play("perfect"); Game.Missions.track("collect", 1); }
       this.refreshMap();
       if (UI.regionId) UI.openRegion(UI.regionId);
     },
@@ -479,6 +532,19 @@
       } else {
         Game.Audio.play("lose");
       }
+      // daily missions + generation stats
+      const done = [];
+      if (res.won) {
+        d.genWins = (d.genWins || 0) + 1;
+        done.push.apply(done, Game.Missions.track("win", 1, { mechanic: q.mechanic }));
+        if (res.stars === 3) done.push.apply(done, Game.Missions.track("stars3", 1));
+        if (res.dailyBonus) done.push.apply(done, Game.Missions.track("daily", 1));
+      }
+      if (q.kind === "work") done.push.apply(done, Game.Missions.track("work", 1));
+      const earned = (res.coins || 0) + (res.dailyBonus || 0);
+      if (earned > 0) done.push.apply(done, Game.Missions.track("earn", earned));
+      res.missionsDone = done;
+      Game.Storage.save();
       this.pending = (pending.fillId || pending.pickGold || pending.regionId) ? pending : null;
       UI.renderResults(res);
       UI.show("results");

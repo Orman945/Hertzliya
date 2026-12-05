@@ -3,12 +3,12 @@
 window.Game = window.Game || {};
 
 Game.CONFIG = {
-  version: "0.2.1",            // bump for every playtest build; shown in Settings and logged
+  version: "0.3.0",            // bump for every playtest build; shown in Settings and logged
   quest: { durationSec: 30, starThresholds: [0.4, 0.7, 0.9] }, // share of par score needed for 1/2/3 stars
 
   /* Difficulty is a level number (1, 2, 3 …). Every mechanic multiplies its speeds/spawn rates by these.
      speed = 1 + speedPerLevel*(L-1), density = 1 + densityPerLevel*(L-1), window = max(minWindow, 1 - windowPerLevel*(L-1)) */
-  levels: { speedPerLevel: 0.09, densityPerLevel: 0.08, windowPerLevel: 0.06, minWindow: 0.5 },
+  levels: { speedPerLevel: 0.09, densityPerLevel: 0.08, windowPerLevel: 0.06, minWindow: 0.5, maxLevel: 12 }, // levels above maxLevel play like maxLevel
 
   /* Mechanics: B = Journey, P = Press Rush, D = Debate Duel, S = Station Dash */
   dodge:    { lanes: 4, baseScrollSpeed: 320, obstacleEveryMs: 850, scrollEveryMs: 1000, hearts: 3, pointsPerScroll: 10, speedRampPerSec: 6,
@@ -38,6 +38,34 @@ Game.CONFIG = {
               dailyCoins: 150, dailyStreakBonus: 0.1, dailyStreakCap: 10,
               firstFlagBonus: 40 },   // extra Support the first time a region's flag is raised (teaches building early)
   workPool: ["B", "P", "D", "S"],
+
+  /* v0.3 return goals. Tuned with sim/econ3.py: generation 1 ≈ 6 h active (~11 days at 30 min/day),
+     later generations ≈ 4.5 h (~9 days) because perks carry over. */
+  // Daily missions: 3 per day (same for everyone on a date), claim each for Support, all 3 = bonus.
+  missions: { perDay: 3, unlockAfterQuest: 1, reward: 60, allBonus: 120,
+              // type, possible targets. "mech" picks a mechanic too. Types with a "needs" only appear once possible.
+              pool: [
+                { type: "win",     n: [2, 3, 4] },
+                { type: "mech",    n: [1, 2] },
+                { type: "stars3",  n: [1] },
+                { type: "earn",    n: [120, 180, 250] },
+                { type: "work",    n: [2, 3],  needs: "anyWon" },
+                { type: "build",   n: [1],     needs: "anyWon" },
+                { type: "collect", n: [1],     needs: "anyBuilt" },
+                { type: "daily",   n: [1],     needs: "dailyUnlocked" }
+              ] },
+  // Herzl's Study: permanent perks bought with Support. They are kept through every Next Generation.
+  perks: [
+    { id: "orator",    cost: [150, 300, 600, 1200, 2400], value: 0.10 }, // +10% Support from quests per level
+    { id: "patrons",   cost: [200, 400, 800, 1600, 3200], value: 0.25, capHours: 2 }, // +25% city income and +2 h storage per level
+    { id: "stamina",   cost: [250, 600, 1400],            value: 2 },    // +2 s in every quest per level
+    { id: "architect", cost: [300, 600, 1200, 2400, 4800], value: 0.06 }, // -6% building costs per level
+    { id: "diarist",   cost: [200, 500, 1200],            value: 0.25 }  // +25% mission rewards per level
+  ],
+  // Next Generation (prestige): unlocks when all 40 builds are done. Resets the map, coins and buildings;
+  // keeps perks, postcards, daily streak and missions.
+  generations: { supportBonus: 0.25, levelStep: 1, maxLevelBonus: 5, costStep: 0.6, inheritance: 100,
+                 titles: ["Dreamer", "Visionary", "Pioneer", "Founder", "Statesman", "Legend"] },
 
   ui:       { stageWidth: 1280, stageHeight: 720, minWindowWidth: 1024, mobileWarnBelowPx: 900, minButtonPx: 40, countdownSec: 3, shakeMs: 220 },
   analytics:{ maxEvents: 2000 },
@@ -134,6 +162,53 @@ Game.STRINGS = {
   replayFlag: "Replay flag quest",
   workTitle: "Work in {region}",
   workStory: "Earn Support to build the region. Harder levels pay more.",
+  // v0.3: missions, perks, generations
+  missions: "Missions",
+  missionsTitle: "Today's Missions",
+  missionsSub: "New missions every day at midnight. Claim each one, then grab the bonus for all three!",
+  missionsLocked: "Missions unlock after your first flag.",
+  missionText: {
+    win: "Win {n} quests", mech: "Win {n} {mech} quests", stars3: "Get ★★★ in any quest", earn: "Earn {n} Support in quests",
+    work: "Work {n} times in Altneuland", build: "Build something in any region", collect: "Collect Support from your cities", daily: "Win the Daily Quest"
+  },
+  missionTextOne: { win: "Win 1 quest", mech: "Win 1 {mech} quest", work: "Work once in Altneuland" },
+  claim: "Claim",
+  claimed: "Claimed ✓",
+  allBonus: "All 3 missions: bonus",
+  missionDone: "Mission done: {text}",
+  perksBtn: "Herzl's Study",
+  perksTitle: "Herzl's Study",
+  perksSub: "Permanent upgrades. They stay with you in every Next Generation.",
+  perkNames: { orator: "Orator", patrons: "Patrons", stamina: "Stamina", architect: "Architect", diarist: "Diarist" },
+  perkDesc: {
+    orator: "+{v}% Support from every quest",
+    patrons: "+{v}% city income, stores +{h} h more",
+    stamina: "+{v} seconds in every quest",
+    architect: "−{v}% building costs",
+    diarist: "+{v}% mission rewards"
+  },
+  perkLevel: "Level {lv}/{max}",
+  perkBuy: "Upgrade · {c} {n}",
+  perkMax: "Maxed ★",
+  genChip: "Gen {g} · {title}",
+  nextGen: "Next Generation →",
+  legacyTitle: "Altneuland is built!",
+  legacySub: "Every region is a landmark. Generation {g}, the {title}, made the dream real.",
+  legacyStats: [
+    ["Days", "days"], ["Quests won", "wins"], ["Support earned", "earned"], ["Flag stars", "stars"]
+  ],
+  legacyNextTitle: "Pass the dream to Generation {g}: {title}",
+  legacyNext: [
+    "+{bonus}% Support forever",
+    "Quests are harder, and harder quests pay more",
+    "Keep your perks, postcards, missions and streak",
+    "The map starts empty again, with a golden border"
+  ],
+  legacyGo: "Start Next Generation",
+  legacyLater: "Not yet, keep admiring",
+  legacyHall: "Past generations",
+  legacyHallRow: "Gen {g} · {title} · built in {days} days",
+  newGenToast: "Generation {g} begins! Raise the flag again.",
   mechanicNames: { B: "Journey", P: "Press Rush", D: "Debate Duel", S: "Station Dash" },
   mechanicHelp: {
     B: "↑/↓ or W/S to change lanes. Grab scrolls, dodge obstacles. SHIFT = dash. Grab the magnet and shield!",

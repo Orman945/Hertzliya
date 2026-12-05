@@ -84,10 +84,10 @@
       this.current = name;
       Game.Analytics.log("screen_view", { screen: name });
       // focus the main action so Enter / Tab work immediately
-      const focusMap = { title: "btn-play", intro: "btn-intro-next", results: "btn-continue", album: "btn-album-back", settings: "btn-settings-back" };
+      const focusMap = { title: "btn-play", intro: "btn-intro-next", results: "btn-continue", album: "btn-album-back", settings: "btn-settings-back", legacy: "btn-legacy-go" };
       // results: wait a moment so a player still mashing Space/Enter does not skip the results
       this.shownAt = performance.now();
-      const delay = name === "results" ? 700 : 30;
+      const delay = name === "results" || name === "legacy" ? 700 : 30;
       if (focusMap[name]) setTimeout(() => { const b = $(focusMap[name]); if (b && !b.hidden && this.current === name) b.focus({ preventScroll: true }); }, delay);
     },
 
@@ -101,7 +101,18 @@
       $("btn-intro-skip").textContent = s.skip;
       $("btn-intro-next").textContent = s.next;
       $("intro-hint").textContent = s.introHint;
-      document.querySelector(".panel-title").textContent = s.gameTitle;
+      $("panel-title-text").textContent = s.gameTitle;
+      $("missions-label").textContent = s.missions;
+      $("btn-perks").textContent = s.perksBtn;
+      $("btn-nextgen").textContent = s.nextGen;
+      $("btn-mis-back").textContent = s.back;
+      $("btn-perk-back").textContent = s.back;
+      $("mis-title").textContent = s.missionsTitle;
+      $("mis-sub").textContent = s.missionsSub;
+      $("perk-title").textContent = s.perksTitle;
+      $("perk-sub").textContent = s.perksSub;
+      $("btn-legacy-go").textContent = s.legacyGo;
+      $("btn-legacy-later").textContent = s.legacyLater;
       $("quest-list-title").textContent = s.questListTitle;
       $("map-hint").textContent = s.mapHint;
       $("btn-card-back").textContent = s.back;
@@ -151,6 +162,13 @@
       else if (Game.Quests.dailyDoneToday()) { daily.textContent = s.dailyDone; daily.disabled = true; daily.classList.remove("glow"); }
       else { daily.textContent = s.daily; daily.disabled = false; daily.classList.add("glow"); }
       $("alt-progress").textContent = Game.Util.fmt(s.altProgress, { n: Game.Storage.buildTotal(), max: Game.CONFIG.quests.length * Game.CONFIG.economy.maxBuild });
+      const complete = Game.Quests.altComplete();
+      $("alt-progress").hidden = complete;
+      $("btn-nextgen").hidden = !complete;
+      const g = Game.Quests.gen();
+      $("gen-chip").textContent = Game.Util.fmt(s.genChip, { g, title: Game.Quests.genTitle(g) });
+      $("gen-chip").className = "gen-chip gen-" + Math.min(6, g);
+      this.updateMissionBadge();
 
       const list = $("quest-list");
       list.innerHTML = "";
@@ -188,6 +206,112 @@
       col.textContent = S().collect + " " + S().coin + " " + idle.amount;
     },
 
+    updateMissionBadge() {
+      const s = S();
+      const btn = $("btn-missions"), badge = $("missions-badge");
+      const t = Game.Missions.today();
+      btn.disabled = !t;
+      btn.title = t ? "" : s.missionsLocked;
+      $("missions-label").textContent = t ? s.missions + " " + Game.Missions.progress() + "/" + t.list.length : s.missions;
+      const n = t ? Game.Missions.claimable() : 0;
+      badge.hidden = n === 0;
+      badge.textContent = n;
+      btn.classList.toggle("glow", n > 0);
+    },
+
+    /* show one of the panel bodies: list, card, region, missions, perks */
+    showPanel(name) {
+      ["list", "card", "region", "missions", "perks"].forEach(k => { $("panel-" + k).hidden = k !== name; });
+      if (name !== "region") this.regionId = null;
+    },
+
+    /* ---------- daily missions ---------- */
+    openMissions(onClaim) {
+      const s = S();
+      const t = Game.Missions.today();
+      if (!t) return;
+      const list = $("mis-list");
+      list.innerHTML = "";
+      t.list.forEach((m, i) => {
+        const done = Game.Missions.done(m);
+        const row = document.createElement("div");
+        row.className = "mis-row" + (m.claimed ? " claimed" : done ? " ready" : "");
+        const pct = Math.round(Math.min(1, m.p / m.n) * 100);
+        const prog = m.type === "earn" ? Math.floor(m.p) + "/" + m.n : m.p + "/" + m.n;
+        row.innerHTML = '<div class="mis-text"><b>' + Game.Missions.text(m) + '</b><div class="mis-bar"><span style="width:' + pct + '%"></span></div></div>' +
+          '<div class="mis-prog">' + prog + "</div>";
+        const b = document.createElement("button");
+        b.className = "btn btn-claim";
+        b.textContent = m.claimed ? s.claimed : s.claim + " " + s.coin + " " + Game.Missions.reward();
+        b.disabled = m.claimed || !done;
+        b.addEventListener("click", () => onClaim(i));
+        row.appendChild(b);
+        list.appendChild(row);
+      });
+      const bonus = $("mis-bonus");
+      bonus.innerHTML = '<div class="mis-text"><b>' + s.allBonus + "</b></div><div class=\"mis-prog\">" + Game.Missions.progress() + "/" + t.list.length + "</div>";
+      const bb = document.createElement("button");
+      bb.className = "btn btn-claim btn-gold";
+      bb.textContent = t.bonusClaimed ? s.claimed : s.claim + " " + s.coin + " " + Game.Missions.bonusReward();
+      bb.disabled = t.bonusClaimed || !Game.Missions.allClaimed();
+      bb.addEventListener("click", () => onClaim("bonus"));
+      bonus.appendChild(bb);
+      bonus.classList.toggle("ready", !bb.disabled);
+      this.showPanel("missions");
+      const first = document.querySelector("#panel-missions .btn-claim:not(:disabled)") || $("btn-mis-back");
+      setTimeout(() => first.focus({ preventScroll: true }), 30);
+    },
+
+    /* ---------- Herzl's Study (perks) ---------- */
+    openPerks(onBuy) {
+      const s = S();
+      const d = Game.Storage.data;
+      const list = $("perk-list");
+      list.innerHTML = "";
+      Game.CONFIG.perks.forEach(p => {
+        const lv = Game.Quests.perkLv(p.id), max = p.cost.length;
+        const cost = Game.Quests.perkCost(p.id);
+        const shown = Math.max(1, lv); // describe the current effect (or the first level if none yet)
+        const v = p.id === "stamina" ? p.value * shown : Math.round(p.value * shown * 100);
+        const row = document.createElement("div");
+        row.className = "perk-row" + (lv >= max ? " maxed" : "");
+        row.innerHTML = '<div class="perk-name">' + s.perkNames[p.id] +
+          '<div class="perk-pips">' + p.cost.map((_, i) => '<span class="' + (i < lv ? "on" : "") + '"></span>').join("") + "</div></div>" +
+          '<div class="perk-desc">' + Game.Util.fmt(s.perkDesc[p.id], { v, h: (p.capHours || 0) * shown }) +
+          '<small>' + Game.Util.fmt(s.perkLevel, { lv, max }) + "</small></div>";
+        const b = document.createElement("button");
+        b.className = "btn btn-build btn-perk";
+        if (cost === null) { b.textContent = s.perkMax; b.disabled = true; }
+        else { b.textContent = Game.Util.fmt(s.perkBuy, { c: s.coin, n: cost.toLocaleString() }); b.disabled = d.coins < cost; }
+        b.addEventListener("click", () => onBuy(p.id));
+        row.appendChild(b);
+        list.appendChild(row);
+      });
+      this.showPanel("perks");
+      setTimeout(() => $("btn-perk-back").focus({ preventScroll: true }), 30);
+    },
+
+    /* ---------- legacy (Altneuland complete) ---------- */
+    renderLegacy() {
+      const s = S();
+      const d = Game.Storage.data;
+      const g = Game.Quests.gen();
+      $("leg-title").textContent = s.legacyTitle;
+      $("leg-sub").textContent = Game.Util.fmt(s.legacySub, { g, title: Game.Quests.genTitle(g) });
+      const vals = {
+        days: Game.Util.daysBetween(d.genStartDate || d.firstPlayDate, Game.Util.today()) + 1,
+        wins: d.genWins || 0,
+        earned: Math.round(d.totalCoinsEarned || 0).toLocaleString(),
+        stars: d.totalStars + "/" + Game.CONFIG.quests.length * 3
+      };
+      $("leg-stats").innerHTML = s.legacyStats.map(([label, k]) => '<div><b>' + vals[k] + "</b><span>" + label + "</span></div>").join("");
+      $("leg-next-title").textContent = Game.Util.fmt(s.legacyNextTitle, { g: g + 1, title: Game.Quests.genTitle(g + 1) });
+      const bonus = Math.round(Game.CONFIG.generations.supportBonus * g * 100);
+      $("leg-next-list").innerHTML = s.legacyNext.map(t => "<li>" + Game.Util.fmt(t, { bonus }) + "</li>").join("");
+      const hall = d.legacy || [];
+      $("leg-hall").innerHTML = hall.length ? "<b>" + s.legacyHall + ":</b> " + hall.map(h => Game.Util.fmt(s.legacyHallRow, { g: h.g, title: Game.Quests.genTitle(h.g), days: h.days })).join("  ·  ") : "";
+    },
+
     highlightRow(id) {
       document.querySelectorAll(".quest-row").forEach(r => r.classList.toggle("hover", Number(r.dataset.id) === id));
     },
@@ -204,10 +328,7 @@
       $("card-help").textContent = s.mechanicHelp[help];
       const r = q.isDaily ? null : Game.Storage.data.regions[q.id];
       $("card-best").textContent = r && r.won ? s.bestStars + ": " + "★".repeat(r.stars) + "☆".repeat(3 - r.stars) : "";
-      $("panel-list").hidden = true;
-      $("panel-region").hidden = true;
-      $("panel-card").hidden = false;
-      this.regionId = null;
+      this.showPanel("card");
       setTimeout(() => $("btn-card-start").focus({ preventScroll: true }), 30);
     },
 
@@ -218,7 +339,6 @@
       const q = Game.Quests.get(id);
       const r = d.regions[id];
       const lv = r.build || 0;
-      this.regionId = id;
       $("reg-region").textContent = q.region;
       $("reg-title").textContent = s.buildTiers[lv];
       $("reg-art").innerHTML = buildingArt(lv);
@@ -238,20 +358,15 @@
         $("reg-build-sub").textContent = s.coin + " " + cost.toLocaleString() + (d.coins < cost ? "  ·  " + Game.Util.fmt(s.cantAfford, { n: (cost - d.coins).toLocaleString() }) : "");
         b.disabled = d.coins < cost;
       }
-      $("panel-list").hidden = true;
-      $("panel-card").hidden = true;
-      $("panel-region").hidden = false;
+      this.showPanel("region");
+      this.regionId = id;
       setTimeout(() => (b.disabled ? $("btn-reg-work") : b).focus({ preventScroll: true }), 30);
     },
 
-    closeCard() {
-      $("panel-card").hidden = true;
-      $("panel-region").hidden = true;
-      $("panel-list").hidden = false;
-      this.regionId = null;
-    },
+    closeCard() { this.showPanel("list"); },
     cardOpen() { return !$("panel-card").hidden; },
     regionOpen() { return !$("panel-region").hidden; },
+    subOpen() { return !$("panel-missions").hidden || !$("panel-perks").hidden; },
 
     /* ---------- game screen ---------- */
     setHud(q, time, score, extra) {
@@ -292,6 +407,7 @@
       }
       $("res-score").textContent = s.score + ": " + res.score + "  ·  " + Math.round(res.ratio * 100) + "%";
       $("res-coins").textContent = res.coins ? "+" + s.coin + " " + res.coins + " " + s.coinName + (res.dailyBonus ? "  (+" + res.dailyBonus + " daily bonus)" : "") : "";
+      $("res-missions").innerHTML = (res.missionsDone || []).map(m => "<div>✓ " + Game.Util.fmt(s.missionDone, { text: Game.Missions.text(m) }) + "</div>").join("");
       const pc = $("res-postcard");
       if (res.newPostcard) {
         pc.innerHTML = postcardHTML(res.questId, true);
