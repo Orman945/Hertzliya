@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>If You Will It · OYO Studios</title>
+  <meta name="description" content="A short desktop browser game: play as Herzl, win quick quests and raise the flag over the map.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+
+      <!-- TITLE -->
+      <section id="screen-title" class="screen">
+        <div class="title-art"><canvas id="title-canvas" width="360" height="420"></canvas></div>
+        <div class="title-text">
+          <h1 id="title-name"></h1>
+          <p id="title-sub" class="subtitle"></p>
+          <button id="btn-play" class="btn btn-big"></button>
+          <p id="title-shortcuts" class="small muted"></p>
+        </div>
+        <div id="title-studio" class="studio-tag"></div>
+      </section>
+
+      <!-- INTRO (first visit) -->
+      <section id="screen-intro" class="screen">
+        <div class="intro-box">
+          <p id="intro-text" class="intro-text"></p>
+          <div id="intro-dots" class="intro-dots"></div>
+          <p id="intro-hint" class="small muted"></p>
+          <div class="row">
+            <button id="btn-intro-skip" class="btn btn-ghost"></button>
+            <button id="btn-intro-next" class="btn"></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MAP -->
+      <section id="screen-map" class="screen">
+        <div id="map-area"></div>
+        <div id="finale-text" class="finale-text">
+          <div class="finale-line"></div>
+          <div class="finale-sub"></div>
+        </div>
+        <aside id="panel">
+          <header class="panel-head">
+            <div class="panel-title"></div>
+            <div class="hud-row">
+              <div class="hud-chip" id="hud-stars"></div>
+              <div class="hud-chip" id="hud-streak"></div>
+              <button id="btn-daily" class="btn btn-daily"></button>
+            </div>
+          </header>
+
+          <div id="panel-list" class="panel-body">
+            <h2 id="quest-list-title"></h2>
+            <ol id="quest-list"></ol>
+            <p id="map-hint" class="small muted"></p>
+          </div>
+
+          <div id="panel-card" class="panel-body card" hidden>
+            <div id="card-banner" class="card-banner"></div>
+            <div id="card-region" class="card-region"></div>
+            <h2 id="card-title"></h2>
+            <p id="card-story" class="card-story"></p>
+            <div class="card-controls">
+              <div id="card-mech" class="card-mech"></div>
+              <div id="card-keys" class="keycaps"></div>
+              <p id="card-help"></p>
+            </div>
+            <div id="card-best" class="card-best"></div>
+            <div class="row">
+              <button id="btn-card-back" class="btn btn-ghost"></button>
+              <button id="btn-card-start" class="btn btn-big"></button>
+            </div>
+          </div>
+
+          <footer class="panel-foot">
+            <button id="btn-album" class="btn btn-ghost"></button>
+            <button id="btn-settings" class="btn btn-ghost"></button>
+          </footer>
+        </aside>
+        <div id="pick-banner" class="pick-banner" hidden></div>
+        <canvas id="confetti" width="1280" height="720"></canvas>
+      </section>
+
+      <!-- MINI-GAME -->
+      <section id="screen-game" class="screen">
+        <canvas id="game-canvas"></canvas>
+        <div id="game-hud">
+          <div class="hud-title" id="hud-title"></div>
+          <div class="hud-item"><span class="hud-label" id="hud-time-label"></span><span id="hud-time" class="hud-value"></span></div>
+          <div class="hud-item"><span class="hud-label" id="hud-score-label"></span><span id="hud-score" class="hud-value"></span></div>
+          <div id="hud-extra" class="hud-extra"></div>
+          <button id="btn-pause" class="btn btn-icon" aria-label="Pause">⏸</button>
+        </div>
+        <div id="countdown" class="overlay">
+          <div id="countdown-num" class="countdown-num"></div>
+          <div id="countdown-help" class="countdown-help"></div>
+          <div id="countdown-keys" class="keycaps"></div>
+        </div>
+        <div id="pause-overlay" class="overlay" hidden>
+          <div class="overlay-box">
+            <h2 id="pause-title"></h2>
+            <div class="row">
+              <button id="btn-quit" class="btn btn-ghost"></button>
+              <button id="btn-resume" class="btn btn-big"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESULTS -->
+      <section id="screen-results" class="screen">
+        <div class="results-box">
+          <h2 id="res-title"></h2>
+          <div id="res-stars" class="res-stars"></div>
+          <div id="res-score" class="res-score"></div>
+          <div id="res-postcard" class="postcard flip" hidden></div>
+          <div class="row">
+            <button id="btn-retry" class="btn btn-ghost"></button>
+            <button id="btn-continue" class="btn btn-big"></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ALBUM -->
+      <section id="screen-album" class="screen">
+        <div class="page-head">
+          <button id="btn-album-back" class="btn btn-ghost"></button>
+          <h2 id="album-title"></h2>
+          <div id="album-count" class="hud-chip"></div>
+        </div>
+        <div id="album-grid" class="album-grid"></div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="screen-settings" class="screen">
+        <div class="page-head">
+          <button id="btn-settings-back" class="btn btn-ghost"></button>
+          <h2 id="settings-title"></h2>
+          <div></div>
+        </div>
+        <div class="settings-box">
+          <button id="btn-mute" class="btn"></button>
+          <button id="btn-export" class="btn"></button>
+          <button id="btn-reset" class="btn btn-danger"></button>
+          <p id="settings-msg" class="small"></p>
+          <p id="settings-shortcuts" class="small muted"></p>
+          <p id="settings-version" class="small muted"></p>
+        </div>
+      </section>
+
+      <!-- small-screen / touch notice -->
+      <div id="mobile-overlay" class="overlay" hidden>
+        <div class="overlay-box">
+          <h2 id="mobile-title"></h2>
+          <p id="mobile-text"></p>
+          <button id="btn-play-anyway" class="btn btn-big"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- debug panel (?debug=1), outside the scaled stage -->
+  <div id="debug-panel" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/quests.js"></script>
+  <script src="js/games/timing.js"></script>
+  <script src="js/games/dodge.js"></script>
+  <script src="js/games/persuade.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/debug.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
